@@ -11,7 +11,6 @@ import rsm
 from httpx import AsyncClient
 
 
-
 def _drop_div(html: str, opening: str) -> str:
     """Remove the div that starts with `opening`, nested divs included.
 
