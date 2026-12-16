@@ -14,6 +14,7 @@ from ..authorization import (
     require_manage,
     require_view,
 )
+from ..collaboration import LiveClientUnavailable, get_collaboration_manager
 from ..crud.permissions import create_permission
 from ..deps import UserRead
 from ..logging_config import get_logger
@@ -258,6 +259,8 @@ async def update_file(
     HTTPException
         404 error if file is not found.
         403 error if user lacks EDIT permission.
+        503 error if a live editing session for the file is reconnecting, so
+        a new source cannot be applied to it yet.
 
     Notes
     -----
@@ -278,8 +281,21 @@ async def update_file(
     # An empty request field means "leave unchanged", preserving the previous
     # partial-update semantics.
     title = file_data.title if file_data.title else current.title
-    source = file_data.source if file_data.source else current.source
     abstract = file_data.abstract if file_data.abstract else current.abstract
+
+    # A running backend client saves its in-memory doc over files.source, so a
+    # new source must go into that doc. The client saves it, and the DB write
+    # below then leaves source alone.
+    source = file_data.source or None
+    if source is not None:
+        try:
+            if await get_collaboration_manager().replace_source(file_id, source):
+                source = None
+        except LiveClientUnavailable:
+            raise HTTPException(
+                status_code=503,
+                detail="The live editing session for this file is reconnecting. Try again shortly.",
+            )
 
     doc = await crud.update_file(file_id, title, source, db, abstract=abstract)
     if not doc:

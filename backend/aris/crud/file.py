@@ -171,7 +171,7 @@ async def create_file(
 async def update_file(
     file_id: int,
     title: str,
-    source: str,
+    source: Optional[str],
     db: AsyncSession,
     abstract: Optional[str] = None,
 ):
@@ -183,8 +183,11 @@ async def update_file(
         The unique identifier of the file to update.
     title : str
         New title for the file.
-    source : str
-        New RSM source content for the file.
+    source : str, optional
+        New RSM source content for the file. Left unchanged when None. When
+        the file has stored CRDT state (``ydoc_state``), it is edited to match,
+        because the next room load restores the document from that state and
+        would otherwise bring the old text back.
     db : AsyncSession
         SQLAlchemy async database session.
     abstract : str, optional
@@ -204,8 +207,17 @@ async def update_file(
     if not file:
         return None
 
+    if source is not None:
+        # Imported here because aris.collaboration imports aris.deps, which
+        # imports this module.
+        from ..collaboration.yjs_client import ydoc_state_with_text
+
+        # A backend client may have saved since this session loaded the row.
+        await db.refresh(file, ["ydoc_state"])
+        file.source = source
+        if file.ydoc_state is not None:
+            file.ydoc_state = ydoc_state_with_text(bytes(file.ydoc_state), source)
     file.title = title
-    file.source = source
     if abstract is not None:
         file.abstract = abstract
     file.last_edited_at = datetime.now(UTC)

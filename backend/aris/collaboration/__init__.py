@@ -8,11 +8,12 @@ and handles persistence to PostgreSQL.
 
 from .auth import decode_collab_token, mint_collab_token
 from .manager import CollaborationManager, get_collaboration_manager
-from .yjs_client import YDocClient
+from .yjs_client import LiveClientUnavailable, YDocClient
 
 
 __all__ = [
     "CollaborationManager",
+    "LiveClientUnavailable",
     "YDocClient",
     "decode_collab_token",
     "get_collaboration_manager",

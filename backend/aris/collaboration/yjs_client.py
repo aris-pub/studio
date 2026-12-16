@@ -35,6 +35,51 @@ CHECKPOINT_MIN_INTERVAL_SECS: float = 15 * 60      # minimum time between checkp
 CHECKPOINT_SAFETY_NET_SECS: float = 2 * 60 * 60    # force checkpoint if edits go this long
 
 
+def replace_text(doc: Doc, text: Text, new: str) -> None:
+    """Turn ``text`` into ``new`` with one edit on the doc's current state.
+
+    The edit deletes and inserts only the part between the common prefix and
+    the common suffix, so editors that merge it keep their cursors and any
+    concurrent edits outside that part. Because it is an ordinary edit on top
+    of the existing CRDT items, a peer that holds the old state merges it
+    without duplicating text, unlike _seed_doc_from_plaintext.
+    """
+    old = str(text)
+    if old == new:
+        return
+    start = 0
+    limit = min(len(old), len(new))
+    while start < limit and old[start] == new[start]:
+        start += 1
+    end_old, end_new = len(old), len(new)
+    while end_old > start and end_new > start and old[end_old - 1] == new[end_new - 1]:
+        end_old -= 1
+        end_new -= 1
+
+    # pycrdt indexes Text by UTF-8 byte offset, not by character.
+    def offset(i: int) -> int:
+        return len(old[:i].encode("utf-8"))
+
+    with doc.transaction():
+        if end_old > start:
+            del text[offset(start) : offset(end_old)]
+        if end_new > start:
+            text.insert(offset(start), new[start:end_new])
+
+
+def ydoc_state_with_text(ydoc_state: bytes, new: str) -> bytes:
+    """Return stored CRDT state edited so that its text reads ``new``."""
+    doc: Doc = Doc()
+    text = doc.get("text", type=Text)
+    doc.apply_update(ydoc_state)
+    replace_text(doc, text, new)
+    return doc.get_update()
+
+
+class LiveClientUnavailable(Exception):
+    """A backend client runs for the file but cannot take an edit right now."""
+
+
 class YDocClient:
     """
     Backend Y.js WebSocket client for a single file.
@@ -438,6 +483,32 @@ class YDocClient:
             if len(self.text) > 0:
                 del self.text[0 : len(self.text)]
             self.text += content
+
+    async def replace_source(self, new_source: str) -> None:
+        """Apply a source update from the API to the live doc, send it to the
+        room so open editors show it, and save it.
+
+        The update must go into this doc: a write to files.source alone is
+        overwritten by this client's next save.
+        """
+        if self.doc is None or self.text is None or self._ws is None or not self._ready.is_set():
+            raise LiveClientUnavailable(f"YDocClient for file {self.file_id} is not in the room")
+        state_before = self.doc.get_state()
+        # The save below is explicit, so the observer does not need to schedule one.
+        self._in_sync_operation = True
+        try:
+            replace_text(self.doc, self.text, new_source)
+        finally:
+            self._in_sync_operation = False
+        update = self.doc.get_update(state_before)
+        try:
+            await self._ws.send(create_message(update, YSyncMessageType.SYNC_UPDATE))
+        except (ConnectionClosed, WebSocketException) as e:
+            raise LiveClientUnavailable(
+                f"Could not send source update to the room for file {self.file_id}: {e}"
+            ) from e
+        await self._save_to_db(force=True)
+        logger.info(f"Applied source update from the API to the live doc for file {self.file_id}")
 
     def _on_doc_change(self, event):
         """Observer callback for document changes (local or remote).
