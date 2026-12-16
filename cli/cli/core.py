@@ -1,5 +1,6 @@
 """Core infrastructure: session management, API client, configuration."""
 
+import asyncio
 import json
 import os
 import sys
@@ -80,13 +81,30 @@ def get_multiplayer_url() -> str:
 
 
 def build_room_url(file_id: int) -> str:
-    """Build full WebSocket URL for a Y.js room, matching frontend convention.
+    """Build the WebSocket URL for a file's Y.js room.
 
-    Frontend uses: `file-{fileId}-{env}` where env = VITE_ENV || 'local'
+    The base is the session's "ws" URL (set by `studio login --ws`), else
+    VITE_MULTIPLAYER_URL, else localhost. The room name is `file-{id}`, the
+    same room the frontend joins.
     """
-    base = get_multiplayer_url()
-    env = os.environ.get("VITE_ENV", os.environ.get("ENV", "local")).lower()
-    return f"{base}/file-{file_id}-{env}"
+    session_data = Session().load()
+    base = (session_data or {}).get("ws") or get_multiplayer_url()
+    return f"{base}/file-{file_id}"
+
+
+async def authenticate_ws(ws: Any, token: str) -> None:
+    """Send the auth frame and wait for the server's ack.
+
+    The multi-player server closes the socket with code 4401 unless the first
+    frame is {"type": "auth", "token": <collab token>}.
+    """
+    await ws.send(json.dumps({"type": "auth", "token": token}))
+    raw = await asyncio.wait_for(ws.recv(), timeout=10.0)
+    if isinstance(raw, bytes):
+        raise RuntimeError("multi-player auth handshake returned binary frame")
+    payload = json.loads(raw)
+    if payload.get("type") != "auth_ok":
+        raise RuntimeError(f"multi-player rejected auth: {payload!r}")
 
 
 class Session:
@@ -225,10 +243,30 @@ class StudioAPI:
                 access_token=new_token,
                 refresh_token=refresh_token,
                 user=session_data.get("user", {}),
+                server=session_data.get("server"),
+                ws=session_data.get("ws"),
             )
             access_token = new_token
 
         return {"Authorization": f"Bearer {access_token}"}
+
+    def start_collab(self, file_id: int) -> str:
+        """POST /files/{file_id}/collab/start and return the WebSocket auth token.
+
+        This also starts the backend's Y.js client for the file, so edits are
+        saved to the database.
+        """
+        response = requests.post(
+            f"{self.base_url}/files/{file_id}/collab/start",
+            headers=self._get_headers(),
+            timeout=15,
+        )
+        response.raise_for_status()
+        data = response.json()
+        token = data.get("token") if isinstance(data, dict) else None
+        if not isinstance(token, str) or not token:
+            raise RuntimeError("collab/start did not return a token")
+        return token
 
     def login(self, email: str, password: str) -> dict[str, Any]:
         """POST /login."""

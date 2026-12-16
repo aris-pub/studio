@@ -10,18 +10,19 @@ from pycrdt import Doc, Text, create_sync_message, handle_sync_message
 from rich.console import Console
 from websockets import connect as ws_connect
 
-from cli.core import StudioAPI, build_room_url
+from cli.core import StudioAPI, authenticate_ws, build_room_url
 
 console = Console()
 
 
-async def _read_ydoc(file_id: int, room_url: str) -> str:
+async def _read_ydoc(file_id: int, room_url: str, token: str) -> str:
     """Connect to Y.js WebSocket, sync YDoc, return text content."""
 
     doc = Doc()
     text = doc.get("text", type=Text)
 
     async with ws_connect(room_url, open_timeout=10, close_timeout=5) as websocket:
+        await authenticate_ws(websocket, token)
         sync_message = create_sync_message(doc)
         await websocket.send(sync_message)
 
@@ -61,7 +62,8 @@ def read(ctx: click.Context, output: str | None, as_json: bool) -> None:
     room_url = build_room_url(file_id)
 
     try:
-        content = asyncio.run(_read_ydoc(file_id, room_url))
+        token = api.start_collab(file_id)
+        content = asyncio.run(_read_ydoc(file_id, room_url, token))
     except Exception as e:
         console.print(f"[red]✗ Failed to read file {file_id}: {e}[/red]")
         sys.exit(1)

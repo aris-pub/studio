@@ -213,6 +213,36 @@ class TestAutoRefresh:
         assert updated["refresh_token"] == "refresh_tok"
 
     @responses.activate
+    def test_refresh_keeps_server_and_ws(self, tmp_path: Path) -> None:
+        """Losing them after a refresh would send later calls to localhost."""
+        new_token = self._make_token(9999999999)
+        responses.add(
+            responses.POST,
+            "https://api.example/refresh",
+            json={"access_token": new_token},
+            status=200,
+        )
+
+        with patch("cli.core.SESSION_FILE", tmp_path / "session.json"):
+            api = StudioAPI()
+            api.session.save(
+                self._make_token(1),
+                "refresh_tok",
+                {"id": 1},
+                server="https://api.example",
+                ws="wss://ws.example",
+            )
+            api.base_url = "https://api.example"
+
+            api._get_headers()
+
+            updated = api.session.load()
+        assert updated is not None
+        assert updated["access_token"] == new_token
+        assert updated["server"] == "https://api.example"
+        assert updated["ws"] == "wss://ws.example"
+
+    @responses.activate
     def test_expired_token_refresh_fails_exits(self, tmp_path: Path) -> None:
         """When refresh fails, prints error and exits."""
         responses.add(
