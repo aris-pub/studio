@@ -11,56 +11,58 @@ import rsm
 from httpx import AsyncClient
 
 
+
+def _drop_div(html: str, opening: str) -> str:
+    """Remove the div that starts with `opening`, nested divs included.
+
+    The menu block has divs nested to varying depth, so a regex cannot find
+    its closing tag reliably.
+    """
+    start = html.find(opening)
+    if start == -1:
+        return html
+    depth = 0
+    for tag in re.finditer(r"<div\b|</div>", html[start:]):
+        depth += 1 if tag.group() != "</div>" else -1
+        if depth == 0:
+            end = start + tag.end()
+            if html[end : end + 1] == "\n":
+                end += 1
+            return html[:start] + html[end:]
+    raise AssertionError(f"no closing tag for {opening}")
+
+
 OUTPUT = """
-<body data-accent="blue" data-lang="en" data-typography="sans-serif">
-
+<body data-lang="en" data-typography="sans-serif">
 <main class="manuscriptwrapper">
-
 <div class="manuscript" data-nodeid="0">
-
 <section class="level-1">
-
-<div id="n1" class="paragraph hr hr-hidden" tabindex=0 data-nodeid="1">
-
+<div id="n1" class="paragraph hr hr-hidden" data-hash="0beec7b5" tabindex=0 data-nodeid="1">
 <div class="hr-collapse-zone">
 <div class="hr-spacer"></div>
 </div>
-
 <div class="hr-menu-zone">
 </div>
-
 <div class="hr-border-zone">
-
                 <div class="hr-border-dots">
                   <div class="icon dots"><svg overflow="visible"><use href="#hr-icon-dots" width="100%" height="100%"/></svg></div>
                 </div>
                 <div class="hr-border-rect">
                 </div>
-
 </div>
-
 <div class="hr-spacer-zone">
 <div class="hr-spacer"></div>
 </div>
-
 <div class="hr-content-zone">
-
 <p>foo</p>
-
 </div>
-
 <div class="hr-info-zone">
 <div class="hr-info"></div>
 </div>
-
 </div>
-
 </section>
-
 </div>
-
 </main>
-
 </body>
 """
 
@@ -72,7 +74,7 @@ async def test_render(client: AsyncClient):
     assert response.status_code == 200
     rendered = response.json()
     rendered = _re.sub(r'<svg id="hr-icon-defs"[^>]*>.*?</svg>\n?', '', rendered, flags=_re.DOTALL)
-    rendered = _re.sub(r'<div id="hr-menu-singleton".*?</div>\s*</div>\s*</div>\n?', '', rendered, flags=_re.DOTALL)
+    rendered = _drop_div(rendered, '<div id="hr-menu-singleton"')
     rendered = _re.sub(r'\s*data-menu-[\w-]+="[^"]*"', '', rendered)
     assert "".join(OUTPUT.split()) == "".join(rendered.split())
 
