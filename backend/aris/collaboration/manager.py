@@ -9,7 +9,7 @@ import logging
 import os
 from typing import Dict, Optional
 
-from .yjs_client import YDocClient
+from .yjs_client import LiveClientUnavailable, YDocClient
 
 
 logger = logging.getLogger("aris.collaboration")
@@ -174,6 +174,28 @@ class CollaborationManager:
             await client._save_to_db(force=True)
             return True
         return False
+
+    async def replace_source(self, file_id: int, source: str) -> bool:
+        """Apply a source update to the live client for a file, if one runs.
+
+        Returns False when no client runs; the caller then writes the update to
+        the DB itself. Raises LiveClientUnavailable when a client runs but does
+        not reach the room within ``YJS_READY_TIMEOUT_SECS``: a DB-only write
+        would then be lost again, because the client rejoins a room that still
+        holds the old text and saves it.
+        """
+        client = self.clients.get(file_id)
+        if client is None:
+            return False
+        ready_timeout = float(os.getenv("YJS_READY_TIMEOUT_SECS", "10"))
+        try:
+            await asyncio.wait_for(client._ready.wait(), timeout=ready_timeout)
+        except asyncio.TimeoutError as e:
+            raise LiveClientUnavailable(
+                f"YDocClient for file {file_id} not ready within {ready_timeout}s"
+            ) from e
+        await client.replace_source(source)
+        return True
 
     def is_running(self, file_id: int) -> bool:
         """
