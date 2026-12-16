@@ -2,11 +2,14 @@
 
 import asyncio
 import json
+from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import jwt
 import pytest
+import responses
 from click.testing import CliRunner
 
 from cli import cli
@@ -17,20 +20,118 @@ from cli.core import build_room_url
 class TestBuildRoomUrl:
     """Test Y.js room URL construction."""
 
-    def test_default_env(self) -> None:
-        with patch.dict("os.environ", {}, clear=True):
-            url = build_room_url(42)
-            assert url == "ws://localhost:1234/file-42-local"
+    def _session_with(self, tmp_path: Path, **extra: str) -> Path:
+        session_file = tmp_path / "session.json"
+        session_file.write_text(
+            json.dumps({"access_token": "a", "refresh_token": "r", "user": {"id": 1}, **extra})
+        )
+        return session_file
 
-    def test_vite_env_takes_precedence(self) -> None:
-        with patch.dict("os.environ", {"VITE_ENV": "ci", "ENV": "local"}):
-            url = build_room_url(42)
-            assert url == "ws://localhost:1234/file-42-ci"
+    def test_default_without_session(self, tmp_path: Path) -> None:
+        with (
+            patch.dict("os.environ", {}, clear=True),
+            patch("cli.core.SESSION_FILE", tmp_path / "nonexistent.json"),
+        ):
+            assert build_room_url(42) == "ws://localhost:1234/file-42"
 
-    def test_env_fallback(self) -> None:
-        with patch.dict("os.environ", {"ENV": "CI"}, clear=True):
-            url = build_room_url(42)
-            assert url == "ws://localhost:1234/file-42-ci"
+    def test_uses_session_ws(self, tmp_path: Path) -> None:
+        session_file = self._session_with(tmp_path, ws="wss://ws.example")
+        with (
+            patch.dict("os.environ", {"VITE_MULTIPLAYER_URL": "ws://other:9999"}),
+            patch("cli.core.SESSION_FILE", session_file),
+        ):
+            assert build_room_url(42) == "wss://ws.example/file-42"
+
+    def test_env_url_when_session_has_no_ws(self, tmp_path: Path) -> None:
+        session_file = self._session_with(tmp_path)
+        with (
+            patch.dict("os.environ", {"VITE_MULTIPLAYER_URL": "ws://custom:9999"}),
+            patch("cli.core.SESSION_FILE", session_file),
+        ):
+            assert build_room_url(42) == "ws://custom:9999/file-42"
+
+    def test_room_name_has_no_env_suffix(self, tmp_path: Path) -> None:
+        """The frontend joins `file-{id}`; a suffixed name is a different y-websocket room."""
+        with (
+            patch.dict("os.environ", {"VITE_ENV": "ci", "ENV": "local"}),
+            patch("cli.core.SESSION_FILE", tmp_path / "nonexistent.json"),
+        ):
+            assert build_room_url(42).endswith("/file-42")
+
+
+class TestRunEditAndPatch:
+    """The edit paths must get a collab token and authenticate before syncing."""
+
+    SERVER = "https://api.example"
+    WS = "wss://ws.example"
+
+    def _session(self, tmp_path: Path) -> Path:
+        token = jwt.encode({"sub": "1", "exp": 9999999999}, "secret", algorithm="HS256")
+        session_file = tmp_path / "session.json"
+        session_file.write_text(
+            json.dumps(
+                {
+                    "access_token": token,
+                    "refresh_token": "r",
+                    "user": {"id": 1},
+                    "server": self.SERVER,
+                    "ws": self.WS,
+                }
+            )
+        )
+        return session_file
+
+    def _room(self, content: str) -> AsyncMock:
+        from pycrdt import Doc, Text
+        from pycrdt._sync import YSyncMessageType, create_message
+
+        server_doc = Doc()
+        server_doc.get("text", type=Text).insert(0, content)
+        step2 = create_message(server_doc.get_update(), YSyncMessageType.SYNC_STEP2)
+        ws = AsyncMock()
+        ws.recv = AsyncMock(side_effect=[json.dumps({"type": "auth_ok"}), step2])
+        return ws
+
+    def _connect_factory(self, ws: AsyncMock) -> Any:
+        urls: list[str] = []
+
+        @asynccontextmanager
+        async def _connect(url: str, **kwargs: Any) -> Any:
+            urls.append(url)
+            yield ws
+
+        _connect.urls = urls  # type: ignore[attr-defined]
+        return _connect
+
+    @responses.activate
+    @pytest.mark.parametrize("mode", ["edit", "patch"])
+    def test_authenticates_first_on_session_ws(self, tmp_path: Path, mode: str) -> None:
+        from cli.commands.edit import _run_edit, _run_patch
+        from cli.core import StudioAPI
+
+        responses.add(
+            responses.POST,
+            f"{self.SERVER}/files/200/collab/start",
+            json={"status": "ok", "token": "collab-tok"},
+            status=200,
+        )
+        ws = self._room("hello\n")
+        connect = self._connect_factory(ws)
+
+        with (
+            patch("cli.core.SESSION_FILE", self._session(tmp_path)),
+            patch("cli.commands.edit.connect", connect),
+        ):
+            api = StudioAPI()
+            if mode == "edit":
+                result = _run_edit(200, "hello world\n", api)
+            else:
+                result = _run_patch(200, "@@ -1,1 +1,1 @@\n-hello\n+hello world\n", api)
+
+        assert result["status"] == "ok"
+        assert connect.urls == [f"{self.WS}/file-200"]
+        first_frame = ws.send.call_args_list[0].args[0]
+        assert json.loads(first_frame) == {"type": "auth", "token": "collab-tok"}
 
 
 class TestApplyEdit:
