@@ -162,7 +162,7 @@
           <!-- Logout Section -->
           <div class="user-section">
             <div class="user-item logout" data-testid="user-logout" @click="onLogout">
-              <Icon name="LogOut" />
+              <Icon name="Logout" />
               <span>Logout</span>
             </div>
           </div>
