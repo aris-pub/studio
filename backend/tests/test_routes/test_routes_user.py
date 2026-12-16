@@ -354,6 +354,32 @@ class TestUserFiles:
         assert response.status_code == 200
         assert isinstance(response.json(), list)
 
+    async def test_get_user_files_survives_file_that_fails_to_render(
+        self, client: AsyncClient, authenticated_user, auth_headers
+    ):
+        """One file whose source makes rsm raise must not hide the other files."""
+        user_id = authenticated_user["user_id"]
+        good_id = await create_test_file(client, auth_headers, user_id)
+        response = await client.post(
+            "/files",
+            headers=auth_headers,
+            json={
+                "title": "Stray caption",
+                "owner_id": user_id,
+                "source": "# T\n\n## Sec\n\n:caption: A stray caption.\n\nText.\n",
+            },
+        )
+        assert response.status_code == 200, f"File creation failed: {response.json()}"
+        bad_id = response.json()["id"]
+
+        response = await client.get(f"/users/{user_id}/files", headers=auth_headers)
+
+        assert response.status_code == 200
+        files = {f["id"]: f for f in response.json()}
+        assert good_id in files and bad_id in files
+        assert files[good_id]["html"] != ""
+        assert files[bad_id]["html"] == ""
+
     async def test_get_user_files_without_auth(self, client: AsyncClient):
         """Test getting user files without authentication."""
         response = await client.get("/users/1/files")

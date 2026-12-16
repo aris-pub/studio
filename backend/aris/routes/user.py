@@ -16,10 +16,13 @@ from .. import crud, current_user, get_db
 from ..authorization import require_self, require_view
 from ..config import settings
 from ..exceptions import bad_request_exception, not_found_exception
+from ..logging_config import get_logger
 from ..models import AvatarColor, FileRole, ProfilePicture, User
 from ..security import hash_password, hash_token, verify_password
 from ..services.email import get_email_service
 
+
+logger = get_logger(__name__)
 
 _lookup_timestamps: dict[int, deque] = defaultdict(lambda: deque(maxlen=10))
 _LOOKUP_RATE_LIMIT = 10
@@ -429,7 +432,12 @@ async def get_user_files(
 
         # Add rendered HTML for home page minimap
         for f in result:
-            html = await crud.get_file_html(f["id"], db)
+            # A file that rsm cannot render must not take the whole list down with it.
+            try:
+                html = await crud.get_file_html(f["id"], db)
+            except Exception:
+                logger.exception("Could not render HTML for file %s in file list", f["id"])
+                html = None
             f["html"] = html or ""
 
         return result
