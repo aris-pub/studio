@@ -59,9 +59,12 @@ test.describe("Phone: the more menu and its drawers @auth", () => {
       await expect(drawer.getByRole("heading", { name: heading, exact: true })).toBeVisible();
       await expect(page.locator(`${MORE} button`)).toHaveAttribute("aria-pressed", "true");
 
+      // The sheet slides up for 0.3s; measure it once it has stopped.
       const bar = await box(page, ".sb-wrapper.mobile");
+      await expect
+        .poll(async () => (await box(page, ".drawer.active")).bottom)
+        .toBeLessThanOrEqual(bar.top);
       const sheet = await box(page, ".drawer.active");
-      expect(sheet.bottom).toBeLessThanOrEqual(bar.top);
       expect(sheet.top).toBeGreaterThanOrEqual(0);
       expect(sheet.right - sheet.left).toBeGreaterThanOrEqual(412 - 32);
       expect(sheet.height).toBeLessThanOrEqual(915 * 0.62 + 1);
