@@ -174,6 +174,18 @@ describe("useHeadInjection", () => {
       await expect(injectHeadContent(null)).resolves.not.toThrow();
     });
 
+    it("loads RSM's relative static/ scripts from the backend and keeps their attributes", () => {
+      const { injectHeadContent } = useHeadInjection({ defaults: { baseURL: "https://api.test" } });
+
+      injectHeadContent(
+        '<script src="static/prepaint.js" data-rsm-prepaint data-loading></script>'
+      );
+
+      const script = document.head.querySelector("script[data-rsm-prepaint]");
+      expect(script.getAttribute("src")).toBe("https://api.test/static/prepaint.js");
+      expect(script.hasAttribute("data-loading")).toBe(true);
+    });
+
     it("should skip jQuery and Tooltipster scripts", async () => {
       const { injectHeadContent } = useHeadInjection();
       const initialScriptCount = document.head.querySelectorAll("script").length;

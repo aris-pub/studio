@@ -51,14 +51,21 @@ export function useHeadInjection(api = null) {
         if (src && !loadedResources.has(src)) {
           // Skip jQuery, Tooltipster, and MathJax — ManuscriptWrapper handles
           // math rendering via onload.js, which loads rsm's own MathJax
-          if (src.includes("jquery") || src.includes("tooltipster") || src.includes("mathjax") || src.includes("tex-chtml") || src.includes("tex-mml")) {
+          if (
+            src.includes("jquery") ||
+            src.includes("tooltipster") ||
+            src.includes("mathjax") ||
+            src.includes("tex-chtml") ||
+            src.includes("tex-mml")
+          ) {
             loadedResources.add(src);
             return;
           }
 
-          // Convert relative paths to use API base URL
-          if (src.startsWith("/static/") && apiBaseUrl) {
-            src = apiBaseUrl + src;
+          // RSM writes its scripts as static/x.js, relative to its own page. The
+          // backend serves them under /static.
+          if (apiBaseUrl && (src.startsWith("/static/") || src.startsWith("static/"))) {
+            src = apiBaseUrl + "/" + src.replace(/^\//, "");
           }
 
           const scriptPromise = new Promise((scriptResolve, scriptReject) => {
@@ -115,7 +122,11 @@ export function useHeadInjection(api = null) {
     // Skip MathJax init scripts — Studio handles math rendering via
     // onload.js, which loads rsm's own MathJax. The backend's init_script would
     // load a second copy.
-    if (initScript.includes("MathJax") || initScript.includes("tex-chtml") || initScript.includes("tex-mml")) {
+    if (
+      initScript.includes("MathJax") ||
+      initScript.includes("tex-chtml") ||
+      initScript.includes("tex-mml")
+    ) {
       return;
     }
 
