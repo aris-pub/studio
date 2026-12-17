@@ -8,7 +8,6 @@ from .file_core import router as file_core_router
 from .file_export import router as file_export_router
 from .file_import import router as file_import_router
 from .file_reactions import router as file_reactions_router
-from .file_settings import router as file_settings_router
 from .internal import router as internal_router
 from .invitations import router as invitations_router
 from .lsp import router as lsp_router
@@ -33,7 +32,6 @@ __all__ = [
     "file_export_router",
     "file_import_router",
     "file_reactions_router",
-    "file_settings_router",
     "internal_router",
     "invitations_router",
     "lsp_router",

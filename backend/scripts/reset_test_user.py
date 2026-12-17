@@ -119,10 +119,6 @@ async def reset_test_user():
             )
             print("🔍 [RESET-USER-DEBUG] Deleting tags...")
             await session.execute(text("DELETE FROM tags WHERE user_id = :user_id"), {"user_id": user_id})
-            print("🔍 [RESET-USER-DEBUG] Deleting file_settings...")
-            await session.execute(
-                text("DELETE FROM file_settings WHERE user_id = :user_id"), {"user_id": user_id}
-            )
 
             # Update user with fresh password hash
             print("🔍 [RESET-USER-DEBUG] Hashing password...")

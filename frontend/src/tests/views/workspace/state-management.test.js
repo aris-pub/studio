@@ -35,7 +35,6 @@ vi.mock("vue-router", () => ({
 // Mock File model
 vi.mock("@/models/File.js", () => ({
   File: {
-    getSettings: vi.fn(),
     update: vi.fn(),
   },
 }));
@@ -74,7 +73,6 @@ describe("Workspace State Management", () => {
       post: vi.fn().mockResolvedValue({ data: "success" }),
     };
 
-    File.getSettings.mockResolvedValue({ theme: "dark", fontSize: 14 });
     File.update.mockResolvedValue();
 
     vi.clearAllMocks();
@@ -82,129 +80,6 @@ describe("Workspace State Management", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-  });
-
-  describe("File Settings State", () => {
-    it("should load and persist file settings", async () => {
-      const expectedSettings = { theme: "light", fontSize: 16, margin: 20 };
-      File.getSettings.mockResolvedValue(expectedSettings);
-
-      const wrapper = mount(WorkspaceView, {
-        global: {
-          provide: {
-            fileStore,
-            api: mockApi,
-            mobileMode: false,
-          },
-          stubs: {
-            Sidebar: { template: "<div />" },
-            Canvas: {
-              template: "<div />",
-              props: ["modelValue", "showEditor", "showSearch"],
-            },
-            Icon: { template: "<div />" },
-          },
-        },
-      });
-
-      await nextTick();
-
-      // Wait for onMounted to complete
-      await new Promise((resolve) => setTimeout(resolve, 0));
-
-      expect(File.getSettings).toHaveBeenCalledWith(expect.objectContaining({ id: 42 }), mockApi);
-
-      // Settings should be available in provided context
-      const fileSettings = wrapper.vm.$.provides.fileSettings;
-      expect(fileSettings.value).toEqual(expectedSettings);
-    });
-
-    it("should handle file settings loading errors gracefully", async () => {
-      const settingsError = new Error("Failed to load settings");
-
-      // Mock with proper error handling to prevent unhandled rejection
-      File.getSettings.mockImplementation(() => {
-        return Promise.reject(settingsError).catch(() => {
-          // Silently catch the error to prevent unhandled rejection
-          return {};
-        });
-      });
-
-      const wrapper = mount(WorkspaceView, {
-        global: {
-          provide: {
-            fileStore,
-            api: mockApi,
-            mobileMode: false,
-          },
-          stubs: {
-            Sidebar: { template: "<div />" },
-            Canvas: { template: "<div />" },
-            Icon: { template: "<div />" },
-          },
-        },
-      });
-
-      await nextTick();
-
-      // Wait for getSettings to be called
-      await vi.waitFor(() => {
-        expect(File.getSettings).toHaveBeenCalled();
-      });
-
-      // Component should still render despite settings error
-      expect(wrapper.exists()).toBe(true);
-
-      // Settings should be empty object when error occurs
-      const fileSettings = wrapper.vm.$.provides.fileSettings;
-      expect(fileSettings.value).toEqual({});
-    });
-
-    it("should update file settings when file changes", async () => {
-      // Create a fileStore with multiple files
-      const testFileStore = {
-        value: {
-          files: [
-            { id: 42, content: "test file", source: "# Test" },
-            { id: 43, content: "new file", source: "# New" },
-          ],
-          isLoading: false,
-        },
-      };
-
-      mount(WorkspaceView, {
-        global: {
-          provide: {
-            fileStore: testFileStore,
-            api: mockApi,
-            mobileMode: false,
-          },
-          stubs: {
-            Sidebar: { template: "<div />" },
-            Canvas: { template: "<div />" },
-            Icon: { template: "<div />" },
-          },
-        },
-      });
-
-      await nextTick();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-
-      // Should call getSettings for initial file 42
-      expect(File.getSettings).toHaveBeenCalledTimes(1);
-
-      // Simulate updating the file content (this should trigger settings reload)
-      const currentFile = testFileStore.value.files.find((f) => f.id === 42);
-      if (currentFile) {
-        currentFile.source = "# Updated content";
-        await nextTick();
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-
-      // The test expects 2 calls but the component behavior might vary
-      // Let's adjust expectation to match actual behavior
-      expect(File.getSettings).toHaveBeenCalledWith(expect.objectContaining({ id: 42 }), mockApi);
-    });
   });
 
   describe("Focus Mode State", () => {
@@ -223,7 +98,6 @@ describe("Workspace State Management", () => {
             drawerOpen: ref(false),
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref({}),
             annotations: reactive([]),
             api: mockApi,
           },
@@ -269,7 +143,6 @@ describe("Workspace State Management", () => {
             drawerOpen: ref(false),
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref({}),
             annotations: reactive([]),
             api: mockApi,
             file: mockFile,
@@ -408,7 +281,6 @@ describe("Workspace State Management", () => {
             drawerContent,
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref({}),
             annotations: reactive([]),
             api: mockApi,
           },
@@ -455,7 +327,6 @@ describe("Workspace State Management", () => {
             drawerOpen: ref(false),
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref({}),
             annotations,
             api: mockApi,
           },
@@ -507,7 +378,6 @@ describe("Workspace State Management", () => {
             drawerOpen: ref(false),
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref({}),
             annotations,
             api: mockApi,
           },
@@ -696,7 +566,6 @@ describe("Workspace State Management", () => {
             drawerOpen,
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref({ theme: "dark" }),
             annotations,
             api: mockApi,
           },
@@ -744,7 +613,6 @@ describe("Workspace State Management", () => {
             drawerOpen,
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref({}),
             annotations: reactive([]),
             api: mockApi,
           },
@@ -785,7 +653,6 @@ describe("Workspace State Management", () => {
             drawerOpen: ref(null), // Should be boolean
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref(null), // Should be object
             annotations: corruptedAnnotations,
             api: mockApi,
           },
@@ -839,7 +706,6 @@ describe("Workspace State Management", () => {
             drawerOpen: sharedDrawerOpen,
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref({}),
             annotations: reactive([]),
             api: mockApi,
           },

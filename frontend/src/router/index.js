@@ -12,7 +12,6 @@ const DemoView = () => import("@/views/demo/View.vue");
 const DebugButtonsView = () => import("@/views/debug/Buttons.vue");
 const AccountView = isUnitTest ? {} : () => import("@/views/account/View.vue");
 const SettingsView = isUnitTest ? {} : () => import("@/views/settings/View.vue");
-const SettingsDocumentView = isUnitTest ? {} : () => import("@/views/settings/DocumentView.vue");
 const SettingsPreferencesView = isUnitTest
   ? {}
   : () => import("@/views/settings/PreferencesView.vue");
@@ -34,10 +33,7 @@ const routes = [
     path: "/settings",
     component: SettingsView,
     redirect: "/settings/preferences",
-    children: [
-      { path: "document", component: SettingsDocumentView },
-      { path: "preferences", component: SettingsPreferencesView },
-    ],
+    children: [{ path: "preferences", component: SettingsPreferencesView }],
   },
   // dedicated 404 route
   { path: "/404", name: "NotFound", component: NotFoundView },

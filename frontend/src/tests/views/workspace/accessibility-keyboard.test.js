@@ -35,7 +35,6 @@ vi.mock("vue-router", () => ({
 // Mock File model
 vi.mock("@/models/File.js", () => ({
   File: {
-    getSettings: vi.fn().mockResolvedValue({ theme: "dark" }),
   },
 }));
 
@@ -183,7 +182,6 @@ describe("Workspace Accessibility and Keyboard Navigation", () => {
             drawerOpen: ref(false),
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref({}),
             annotations: reactive([]),
             api: {
               get: vi.fn().mockResolvedValue({ data: "<h1>Mock Content</h1>" }),
@@ -271,7 +269,6 @@ describe("Workspace Accessibility and Keyboard Navigation", () => {
             drawerOpen: ref(false),
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref({}),
             annotations: reactive([]),
             api: {
               get: vi.fn().mockResolvedValue({ data: "<h1>Mock Content</h1>" }),
@@ -465,7 +462,6 @@ describe("Workspace Accessibility and Keyboard Navigation", () => {
             drawerOpen,
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref({}),
             annotations: reactive([]),
             api: {
               get: vi.fn().mockResolvedValue({ data: "<h1>Mock Content</h1>" }),
@@ -502,7 +498,6 @@ describe("Workspace Accessibility and Keyboard Navigation", () => {
             drawerOpen,
             mobileMode: false,
             xsMode: false,
-            fileSettings: ref({}),
             annotations: reactive([]),
             api: {
               get: vi.fn().mockResolvedValue({ data: "<h1>Mock Content</h1>" }),
@@ -678,7 +673,6 @@ describe("Workspace Accessibility and Keyboard Navigation", () => {
             drawerOpen: ref(false),
             mobileMode: true,
             xsMode: false,
-            fileSettings: ref({}),
             annotations: reactive([]),
             api: {
               get: vi.fn().mockResolvedValue({ data: "<h1>Mock Content</h1>" }),

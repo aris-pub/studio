@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 import threading
 from unittest.mock import AsyncMock
 
@@ -121,3 +122,13 @@ def test_extract_section_returns_empty_on_render_error(monkeypatch, caplog):
     result = asyncio.run(extract_section(File(source="broken"), "abstract"))
     assert result == ""
     assert "Failed to render section" in caplog.text
+
+
+def test_render_structured_applies_saved_reading_choices_before_first_paint():
+    """The settings drawer saves the reader's choices under rsm-reading, as the
+    RSM sidebar does. prepaint.js applies them before the page is first drawn
+    only when its tag carries data-reading."""
+    from aris.crud.render import render_structured
+
+    result = asyncio.run(render_structured("Hello.\n"))
+    assert re.search(r'<script src="[^"]*prepaint\.js"[^>]*\sdata-reading[\s>]', result["head"])

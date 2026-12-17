@@ -5,7 +5,6 @@ from datetime import datetime
 from unittest.mock import patch
 
 import pytest
-from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from aris.crud.user import (
@@ -16,7 +15,6 @@ from aris.crud.user import (
     soft_delete_user,
     update_user,
 )
-from aris.models import FileSettings
 
 
 async def test_get_user_returns_correct_user(db_session, test_user):
@@ -51,13 +49,6 @@ async def test_create_user_sets_defaults(db_session):
     user = await create_user("Alice Example", "", "alice@example.com", "hashed", db_session)
     assert user.initials == "AE"
     assert user.email == "alice@example.com"
-
-    query = select(func.count()).where(
-        FileSettings.user_id == user.id, FileSettings.file_id.is_(None)
-    )
-    result = await db_session.execute(query)
-    count = result.scalar_one()
-    assert count == 1
 
 
 async def test_update_user_fields(db_session, test_user):

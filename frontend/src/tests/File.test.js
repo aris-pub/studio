@@ -14,11 +14,6 @@ vi.mock("@yaireo/relative-time", () => ({
   })),
 }));
 
-vi.mock("@/composables/useCasing.js", () => ({
-  useSnakeCase: vi.fn(() => ({ snake_case: "converted" })),
-  useCamelCase: vi.fn(() => ({ camelCase: "converted" })),
-}));
-
 describe("File", () => {
   let mockFileStore;
   let mockApi;
@@ -351,72 +346,6 @@ describe("File", () => {
 
         expect(file.unseen).toBe(false);
         expect(JSON.parse(localStorage.getItem("seenFileIds"))).toContain("test-id");
-      });
-    });
-
-    describe("getSettings", () => {
-      it("fetches settings when not cached", async () => {
-        const file = { id: "file-id", _settings: null };
-        mockApi.get.mockResolvedValue({ data: { some_setting: "value" } });
-
-        const result = await File.getSettings(file, mockApi);
-
-        expect(mockApi.get).toHaveBeenCalledWith("/settings/file-id");
-        expect(result).toEqual({ camelCase: "converted" });
-        expect(file._settings).toEqual({ camelCase: "converted" });
-      });
-
-      it("uses defaults URL when file has no id", async () => {
-        const file = { _settings: null };
-        mockApi.get.mockResolvedValue({ data: { default_setting: "value" } });
-
-        await File.getSettings(file, mockApi);
-
-        expect(mockApi.get).toHaveBeenCalledWith("/settings/defaults");
-      });
-
-      it("returns cached settings when available", async () => {
-        const cachedSettings = { cached: true };
-        const file = { _settings: cachedSettings };
-
-        const result = await File.getSettings(file, mockApi);
-
-        expect(mockApi.get).not.toHaveBeenCalled();
-        expect(result).toBe(cachedSettings);
-      });
-    });
-
-    describe("updateSettings", () => {
-      it("updates file settings", async () => {
-        const file = { id: "file-id" };
-        const newSettings = { theme: "dark" };
-        mockApi.post.mockResolvedValue({});
-
-        await File.updateSettings(file, newSettings, mockApi);
-
-        expect(mockApi.post).toHaveBeenCalledWith("/settings/file-id", { snake_case: "converted" });
-      });
-
-      it("throws error when file has no id", async () => {
-        const file = {};
-        const newSettings = { theme: "dark" };
-
-        await expect(File.updateSettings(file, newSettings, mockApi)).rejects.toThrow(
-          "file id is undefined"
-        );
-      });
-    });
-
-    describe("updateDefaultSettings", () => {
-      it("updates default settings", async () => {
-        const newSettings = { theme: "light" };
-        mockApi.post.mockResolvedValue({});
-
-        await File.updateDefaultSettings(newSettings, mockApi);
-
-        expect(mockApi.post).toHaveBeenCalledWith("/settings/defaults", {
-          snake_case: "converted",
-        });
       });
     });
 

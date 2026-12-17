@@ -80,6 +80,7 @@
   const innerRef = useTemplateRef("inner-right-ref");
   const midColRef = useTemplateRef("middle-column-ref");
   const rgtColRef = useTemplateRef("right-column-ref");
+  const mainDockRef = useTemplateRef("main-dock-ref");
   const overlayToggleRef = useTemplateRef("overlay-toggle-ref");
   const columnSizes = reactive({
     middle: { width: 0, height: 0 },
@@ -88,6 +89,9 @@
   });
   const { width: midColW, height: midColH } = useElementSize(midColRef);
   const { width: rgtColW, height: rgtColH } = useElementSize(rgtColRef);
+  // The manuscript column is as wide as RSM's Reading width, which the Width
+  // tile in the settings drawer changes, so its width is measured.
+  const { width: mainDockW } = useElementSize(mainDockRef);
   const { width: innerW, height: innerH } = useElementSize(innerRef);
   watchEffect(() => {
     columnSizes.middle.width = midColW.value;
@@ -159,7 +163,6 @@
     fetchContent();
     onCleanup(() => (cancelled = true));
   });
-  const fileSettings = inject("fileSettings");
 
   // Scroll to hash target after manuscript renders (e.g. from home minimap click)
   const route = useRoute();
@@ -225,9 +228,7 @@
     props.showSearch || topbarHeight.value > 0 ? "calc(var(--radius-lg) * -1)" : "0"
   );
   const topbarClipPath = computed(() =>
-    topbarFullyRevealed.value
-      ? `inset(0 -100px calc(${fileSettings.lineHeight} * -0.75em) -100px)`
-      : "none"
+    topbarFullyRevealed.value ? "inset(0 -100px -1.125em -100px)" : "none"
   );
   const topbarGradientOpacity = computed(() => (topbarFullyRevealed.value ? 1 : 0));
 
@@ -410,7 +411,7 @@
   // Available width for annotation cards: space from manuscript right edge to container clip edge
   const rightColumnMaxWidth = computed(() => {
     const midW = columnSizes.middle.width;
-    const manuscriptW = Math.min(720, midW);
+    const manuscriptW = mainDockW.value || Math.min(720, midW);
     const spare = midW - manuscriptW;
     // When editor is open, manuscript is left-aligned so all spare space is on the right
     // When editor is closed, manuscript is centered so only half the spare is on the right
@@ -420,7 +421,7 @@
   const showAnnotationCards = computed(() => {
     const midW = columnSizes.middle.width;
     if (midW === 0) return true; // Not yet measured
-    const manuscriptW = Math.min(720, midW);
+    const manuscriptW = mainDockW.value || Math.min(720, midW);
     const spare = midW - manuscriptW;
     const rightMargin = props.showEditor ? spare : spare / 2;
     return rightMargin >= 192;
@@ -514,7 +515,7 @@
                 </template>
               </ReaderTopbar>
             </Dock>
-            <Dock class="dock middle main">
+            <Dock ref="main-dock-ref" class="dock middle main">
               <ManuscriptWrapper
                 v-if="file.html && (!mobileMode || (mobileMode && !showEditor))"
                 ref="manuscript-ref"
@@ -522,7 +523,6 @@
                 :class="{ 'title-visible': isMainTitleVisible }"
                 :html-string="file.html || ''"
                 :keys="true"
-                :settings="fileSettings"
                 :show-footer="true"
               />
               <ManuscriptPresence
@@ -595,7 +595,7 @@
     flex-direction: column;
     z-index: 1;
     box-shadow: var(--shadow-soft);
-    background-color: v-bind(fileSettings.background);
+    background-color: var(--surface-page);
     border-radius: 16px;
     width: 100%;
     padding-top: 16px;
@@ -622,7 +622,7 @@
     height: 100%;
     display: flex;
     overflow-y: hidden;
-    background-color: v-bind(fileSettings.background);
+    background-color: var(--surface-page);
     justify-content: center;
     will-change: border-radius, height, top;
     border-radius: 0 0 16px 16px;
@@ -723,10 +723,10 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    max-width: 720px;
+    max-width: var(--content-max-width);
     margin: 0 auto;
 
-    /* Cover manuscript box-shadow that extends beyond 720px */
+    /* Cover the manuscript's box-shadow, which reaches past the column */
     &::before {
       content: "";
       position: absolute;
@@ -734,7 +734,7 @@
       left: -40px;
       right: -40px;
       height: 100%;
-      background: v-bind(fileSettings.background);
+      background: var(--surface-page);
       z-index: -1;
     }
 
@@ -744,18 +744,19 @@
     &::after {
       content: "";
       position: absolute;
-      bottom: calc(v-bind(fileSettings.lineHeight) * -0.75em);
+      bottom: -1.125em;
       left: var(--border-extrathin);
       right: var(--border-extrathin);
-      height: calc(v-bind(fileSettings.lineHeight) * 0.75em);
-      background: linear-gradient(to bottom, v-bind(fileSettings.background), transparent);
+      height: 1.125em;
+      background: linear-gradient(to bottom, var(--surface-page), transparent);
       pointer-events: none;
       opacity: v-bind(topbarGradientOpacity);
     }
   }
 
+  /* RSM's Reading width (the Width tile in the settings drawer), as on an RSM page. */
   .inner.right .dock.main {
-    max-width: 720px;
+    max-width: var(--content-max-width);
     position: relative;
     top: v-bind(mainDockTop);
     overflow-x: visible;
@@ -766,7 +767,7 @@
 
     &.middle {
       min-height: 100%;
-      max-width: 720px;
+      max-width: var(--content-max-width);
     }
   }
 
@@ -809,13 +810,6 @@
   .drawer.focus {
     opacity: 0;
     transition: opacity var(--transition-duration) ease;
-  }
-
-  :deep(.manuscriptwrapper) {
-    font-size: v-bind(fileSettings.fontSize) !important;
-    font-family: v-bind(fileSettings.fontFamily) !important;
-    line-height: v-bind(fileSettings.lineHeight) !important;
-    padding-inline: v-bind(fileSettings.marginWidth) !important;
   }
 
   :deep(.manuscriptwrapper .hr:focus) {

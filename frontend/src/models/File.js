@@ -1,7 +1,6 @@
 // File.js
 import { reactive } from "vue";
 import RelativeTime from "@yaireo/relative-time";
-import { useSnakeCase, useCamelCase } from "@/composables/useCasing.js";
 
 // Singleton for date formatting
 const relativeTime = new RelativeTime({ locale: "en" });
@@ -30,7 +29,6 @@ export class File {
       minimap: rawData.minimap || null,
       ownerId: rawData.owner_id || null,
       role: rawData.role || null,
-      _settings: rawData._settings || null,
 
       // UI state
       selected: rawData.selected || false,
@@ -212,45 +210,6 @@ export class File {
     } catch {
       return false;
     }
-  }
-
-  /**
-   * Load the file's settings
-   * @param {Object} file - The file object
-   * @param {Object} api - The axios instance
-   */
-  static async getSettings(file, api) {
-    if (!file._settings) {
-      const url = file.id ? `/settings/${file.id}` : `/settings/defaults`;
-      const response = await api.get(url);
-      file._settings = useCamelCase(response.data);
-    }
-    return file._settings;
-  }
-
-  /**
-   * Updates the file settings.
-   * @param {Object} file - The file object
-   * @param {Object} newSettings - The new settings object
-   * @param {Object} api - The axios instance
-   */
-  static async updateSettings(file, newSettings, api) {
-    if (!file.id)
-      throw new Error(
-        "file id is undefined; if trying to update user's default settings, use File.updateDefaultSettings"
-      );
-    const snakeCaseSettings = useSnakeCase(newSettings);
-    return await api.post(`/settings/${file.id}`, snakeCaseSettings);
-  }
-
-  /**
-   * Updates the user's default settings.
-   * @param {Object} newSettings - The new settings object
-   * @param {Object} api - The axios instance
-   */
-  static async updateDefaultSettings(newSettings, api) {
-    const snakeCaseSettings = useSnakeCase(newSettings);
-    return await api.post(`/settings/defaults`, snakeCaseSettings);
   }
 
   /**

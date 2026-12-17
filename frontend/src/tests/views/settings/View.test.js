@@ -44,13 +44,8 @@ describe("SettingsView", () => {
     const baseLayout = wrapper.findComponent({ name: "BaseLayout" });
     const contextSubItems = baseLayout.props("contextSubItems");
 
-    expect(contextSubItems).toHaveLength(2);
+    expect(contextSubItems).toHaveLength(1);
     expect(contextSubItems[0]).toMatchObject({
-      icon: "FileText",
-      text: "File Display",
-      route: "/settings/document",
-    });
-    expect(contextSubItems[1]).toMatchObject({
       icon: "Settings2",
       text: "Preferences",
       route: "/settings/preferences",
@@ -61,8 +56,7 @@ describe("SettingsView", () => {
     const baseLayout = wrapper.findComponent({ name: "BaseLayout" });
     const contextSubItems = baseLayout.props("contextSubItems");
 
-    expect(contextSubItems[0].active).toBe(false); // File Display
-    expect(contextSubItems[1].active).toBe(true); // Preferences
+    expect(contextSubItems[0].active).toBe(true); // Preferences
   });
 
   it("disables FAB in BaseLayout", () => {

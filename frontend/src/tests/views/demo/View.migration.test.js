@@ -216,7 +216,6 @@ describe("Demo View Migration Tests", () => {
       expect(provided.fileStore).toBeDefined();
       expect(provided.file).toBeDefined();
       expect(provided.annotations).toBeDefined();
-      expect(provided.fileSettings).toBeDefined();
       expect(provided.drawerOpen).toBeDefined();
       expect(provided.focusMode).toBeDefined();
     });

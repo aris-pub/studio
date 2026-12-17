@@ -40,7 +40,6 @@ vi.mock("vue-router", () => ({
 // Mock other dependencies
 vi.mock("@/models/File.js", () => ({
   File: {
-    getSettings: vi.fn().mockResolvedValue({}),
   },
 }));
 

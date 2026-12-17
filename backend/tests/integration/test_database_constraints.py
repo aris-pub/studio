@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from aris.config import settings
 from aris.crud.file import get_file
 from aris.crud.user import create_user
-from aris.models import Annotation, File, FileSettings, Signup, Tag, User
+from aris.models import Annotation, File, Signup, Tag, User
 
 
 class TestDatabaseConstraints:
@@ -49,47 +49,6 @@ class TestDatabaseConstraints:
         
         with pytest.raises(IntegrityError):
             await db_session.commit()
-
-    async def test_file_settings_cascade_deletion(self, db_session: AsyncSession, test_user):
-        """Test that file settings are properly handled when files are deleted."""
-        # Create a file
-        file = File(
-            owner_id=test_user.id,
-            source="test",
-            title="Test File"
-        )
-        db_session.add(file)
-        await db_session.commit()
-        
-        # Create file settings for this file
-        file_settings = FileSettings(
-            user_id=test_user.id,
-            file_id=file.id,
-            background="red"
-        )
-        db_session.add(file_settings)
-        await db_session.commit()
-        
-        # Verify settings exist
-        result = await db_session.execute(
-            select(FileSettings).where(FileSettings.file_id == file.id)
-        )
-        settings_before = result.scalars().first()
-        assert settings_before is not None
-        
-        # Delete the file
-        await db_session.delete(file)
-        await db_session.commit()
-        
-        # Check if file settings still exist (behavior may differ between databases)
-        result = await db_session.execute(
-            select(FileSettings).where(FileSettings.file_id == file.id)
-        )
-        result.scalars().first()  # May be None (deleted) or still exist (depends on DB)
-        
-        # In PostgreSQL with proper CASCADE, settings should be deleted
-        # In SQLite, behavior may depend on foreign key configuration
-        # For now, we just test that the operation completes without error
 
     async def test_annotation_constraints(self, db_session: AsyncSession, test_user, test_file):
         """Test annotation model constraints."""
@@ -399,32 +358,6 @@ class TestConcurrentOperations:
             assert result is not None
             assert result.id == test_file.id
 
-    async def test_file_settings_concurrent_updates(self, db_session: AsyncSession, test_user):
-        """Test concurrent updates to file settings."""
-        # Create file settings
-        settings = FileSettings(
-            user_id=test_user.id,
-            file_id=None,  # Default settings
-            background="white"
-        )
-        db_session.add(settings)
-        await db_session.commit()
-        
-        # Simulate concurrent updates
-        settings.background = "blue"
-        
-        await db_session.commit()
-        
-        # Verify updates
-        result = await db_session.execute(
-            select(FileSettings).where(
-                FileSettings.user_id == test_user.id,
-                FileSettings.file_id.is_(None)
-            )
-        )
-        updated_settings = result.scalars().first()
-        assert updated_settings.background == "blue"
-
 
 class TestDatabasePerformance:
     """Test database performance characteristics."""
@@ -506,7 +439,6 @@ class TestDatabasePerformance:
         queries = [
             select(func.count()).select_from(User),
             select(func.count()).select_from(File),
-            select(func.count()).select_from(FileSettings),
         ]
         
         for query in queries:

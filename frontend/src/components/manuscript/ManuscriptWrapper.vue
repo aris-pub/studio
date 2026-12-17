@@ -35,7 +35,6 @@
     htmlString: { type: String, required: true },
     keys: { type: Boolean, required: true },
     showFooter: { type: Boolean, default: false },
-    settings: { type: Object, default: () => ({}) },
   });
   const emit = defineEmits(["mounted-at"]);
 
@@ -144,17 +143,9 @@
       <link rel="stylesheet" :href="`${api.defaults.baseURL}/static/pseudocode.min.css`" />
     </div>
 
-    <div
-      ref="mount-point-ref"
-      class="manuscriptwrapper"
-      :style="{
-        backgroundColor: settings.background,
-        fontSize: settings.fontSize,
-        lineHeight: settings.lineHeight,
-        fontFamily: settings.fontFamily,
-        padding: `0 ${settings.marginWidth} 0 ${settings.marginWidth}`,
-      }"
-    />
+    <!-- Not .manuscriptwrapper: the RSM body brings its own main.manuscriptwrapper,
+         and braiid.css would size and pad the two of them twice. -->
+    <div ref="mount-point-ref" class="rsm-mount" />
 
     <div v-if="showFooter" class="middle-footer">
       <div class="footer-logo"><Logo type="small" /></div>
@@ -167,10 +158,13 @@
 <style scoped>
   .rsm-manuscript {
     position: relative;
-    background-color: v-bind(settings.background) !important;
+    background-color: var(--surface-page);
   }
 
-  .manuscriptwrapper {
+  /* braiid.css lays the page out against the rsm-page container, which on an
+     RSM page is the body. Here it is this element, so the text stays in the column. */
+  .rsm-mount {
+    container: rsm-page / inline-size;
     overflow: visible;
     margin: 0 !important;
     max-width: unset !important;
@@ -178,7 +172,7 @@
     border-radius: 0px !important;
   }
 
-  .manuscriptwrapper :deep(section.level-1) {
+  .rsm-mount :deep(section.level-1) {
     margin-block: 0px !important;
   }
 

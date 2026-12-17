@@ -125,9 +125,6 @@ class User(Base):
 
     files = relationship("File", back_populates="owner", foreign_keys="File.owner_id")
     tags = relationship("Tag", back_populates="owner", cascade="all, delete-orphan")
-    file_settings = relationship(
-        "FileSettings", back_populates="user", cascade="all, delete-orphan"
-    )
     user_settings = relationship(
         "UserSettings",
         back_populates="user",

@@ -10,7 +10,6 @@
   });
 
   const file = inject("file");
-  const fileSettings = inject("fileSettings");
 
   const focusMode = inject("focusMode");
   const mobileMode = inject("mobileMode");
@@ -59,7 +58,7 @@
     height: 48px;
     border-color: var(--border-primary);
     border-bottom: var(--border-extrathin) solid var(--border-primary);
-    background-color: v-bind(fileSettings.background);
+    background-color: var(--surface-page);
   }
 
   .topbar.search {
@@ -70,7 +69,7 @@
     padding-inline: 0;
     border-color: var(--border-primary);
     border-bottom: var(--border-extrathin) solid var(--border-primary);
-    background-color: v-bind(fileSettings.background);
+    background-color: var(--surface-page);
     box-shadow: var(--shadow-soft);
   }
 

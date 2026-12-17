@@ -13,7 +13,6 @@ from aris.models import (
     FileAsset,
     FilePermission,
     FileRole,
-    FileSettings,
     FileVersion,
     ProfilePicture,
     Signup,
@@ -62,7 +61,6 @@ async def test_soft_delete_user_cascades_to_all_personal_data(db_session, test_u
             rsm_content="v1",
             created_by=test_user.id,
         ),
-        "file_settings": FileSettings(user_id=test_user.id, file_id=owned_file.id),
         "annotation": annotation,
         "annotation_message": AnnotationMessage(
             annotation_id=annotation.id, owner_id=test_user.id, content="a note"

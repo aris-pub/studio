@@ -23,51 +23,27 @@ test.describe("Settings Navigation @auth @desktop-only", () => {
 
     // Should show settings sub-items in sidebar
     await expect(page.locator(".sub-items-container")).toBeVisible();
-    await expect(page.locator(".sub-items-container").locator('text="File Display"')).toBeVisible();
     await expect(page.locator(".sub-items-container").locator('text="Preferences"')).toBeVisible();
-  });
-
-  test.skip("should navigate between settings sub-sections", async ({ page }) => {
-    // Start at settings
-    await page.click('text="Settings"');
-    await expect(page).toHaveURL("/settings/preferences");
-
-    // Click on File Display sub-item
-    await page.click('.sub-items-container >> text="File Display"');
-    await expect(page).toHaveURL("/settings/document");
-    await expect(page.locator("h1").first()).toContainText("Document Display");
-
-    // Click on Preferences sub-item
-    await page.click('.sub-items-container >> text="Preferences"');
-    await expect(page).toHaveURL("/settings/preferences");
-    await expect(page.locator("h1").first()).toContainText("Preferences");
+    // The document display settings are in the workspace's settings drawer.
+    await expect(page.locator(".sub-items-container").locator('text="File Display"')).toHaveCount(
+      0
+    );
   });
 
   test("should show active state for current settings sub-section", async ({ page }) => {
-    // Navigate to settings
     await page.click('text="Settings"');
+    await expect(page).toHaveURL("/settings/preferences");
 
-    // Navigate to File Display settings
-    await page.click('.sub-items-container >> text="File Display"');
-    await expect(page).toHaveURL("/settings/document");
-
-    // File Display sub-item should be active
-    const fileSubItem = page.locator('.sub-items-container >> text="File Display"').locator("..");
-    await expect(fileSubItem).toHaveClass(/active/);
-
-    // Other sub-items should not be active
     const preferencesSubItem = page
       .locator('.sub-items-container >> text="Preferences"')
       .locator("..");
-    await expect(preferencesSubItem).not.toHaveClass(/active/);
+    await expect(preferencesSubItem).toHaveClass(/active/);
   });
 
   test("should maintain settings active state when on sub-pages", async ({ page }) => {
     // Navigate to settings sub-page
     await page.click('text="Settings"');
     await expect(page).toHaveURL("/settings/preferences");
-    await page.click('.sub-items-container >> text="File Display"');
-    await expect(page).toHaveURL("/settings/document");
 
     // Main Settings item should still be active
     const settingsItem = page.locator('text="Settings"').locator("..");
@@ -88,7 +64,6 @@ test.describe("Settings Navigation @auth @desktop-only", () => {
     await expect(page).toHaveURL("/");
 
     // Settings sub-items should not be visible (Home may have its own sub-items)
-    await expect(page.locator('.sub-items-container >> text="File Display"')).not.toBeVisible();
     await expect(page.locator('.sub-items-container >> text="Preferences"')).not.toBeVisible();
 
     // Settings main item should not be active
@@ -137,10 +112,12 @@ test.describe("Settings Navigation @auth @desktop-only", () => {
 
     // Sub-items should have different styling than main items
     const mainSettingsItem = page.locator('text="Settings"').locator("..");
-    const fileSubItem = page.locator('.sub-items-container >> text="File Display"').locator("..");
+    const preferencesSubItem = page
+      .locator('.sub-items-container >> text="Preferences"')
+      .locator("..");
 
     // Check that sub-items have sub-item class for CSS styling
-    await expect(fileSubItem).toHaveClass(/sub-item/);
+    await expect(preferencesSubItem).toHaveClass(/sub-item/);
     await expect(mainSettingsItem).not.toHaveClass(/sub-item/);
   });
 });

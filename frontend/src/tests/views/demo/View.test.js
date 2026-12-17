@@ -447,13 +447,12 @@ describe("Demo View", () => {
       expect(provided.file).toBeDefined();
     });
 
-    it("provides demo annotations and file settings", async () => {
+    it("provides demo annotations", async () => {
       wrapper = mount(DemoView);
       await nextTick();
 
       const provided = wrapper.vm.$.provides;
       expect(provided.annotations).toBeDefined();
-      expect(provided.fileSettings).toBeDefined();
     });
 
     it("provides drawer and focus mode state", async () => {
