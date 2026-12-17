@@ -480,8 +480,11 @@ async def _run_checkpoint_gc():
 @app.middleware("http")
 async def add_no_cache_headers(request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/static") or request.url.path.startswith("/styles"):
-        response.headers["Cache-Control"] = "no-store"
+    # RSM's CSS and scripts keep the same addresses across RSM releases. With
+    # no-cache the browser asks on every load (a 304 when the file is unchanged),
+    # so it never pairs new HTML with old CSS after an update.
+    if request.url.path.startswith(("/static", "/styles", "/braiid")):
+        response.headers["Cache-Control"] = "no-cache"
     # Signed asset URLs carry their token in the query string. Keep the full URL
     # out of the Referer header so a signed URL cannot leak to any third-party
     # resource a rendered document happens to load.
