@@ -124,13 +124,6 @@ We thank the research participants who provided valuable feedback and the open-s
   ],
   minimap: null,
   ownerId: 1,
-  _settings: {
-    background: "#ffffff",
-    fontSize: "18px",
-    fontFamily: "'Source Sans 3', sans-serif",
-    lineHeight: "1.6",
-    marginWidth: "64px",
-  },
   selected: false,
   filtered: false,
   isMountedAt: null,

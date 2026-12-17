@@ -11,6 +11,7 @@
   const props = defineProps({ component: { type: String, required: true } });
   const active = inject("drawerOpen");
   const focusMode = inject("focusMode");
+  const mobileMode = inject("mobileMode");
   useClosable({
     onClose: () => (active.value = false),
     closeOnOutsideClick: false,
@@ -26,7 +27,7 @@
 </script>
 
 <template>
-  <div class="drawer" :class="{ active, focus: focusMode }">
+  <div class="drawer" :class="{ active, focus: focusMode, mobile: mobileMode }">
     <component :is="componentMap[component]" v-if="component" />
   </div>
 </template>
@@ -59,6 +60,25 @@
   .drawer.active.focus {
     opacity: 0 !important;
     transform: translateX(calc(-64px - var(--sidebar-width))) !important;
+  }
+
+  /* On a phone the drawer is a sheet just above the bottom bar (the
+     sidebar wrapper), as tall as its content and at most 62% of the screen. */
+  .drawer.mobile {
+    top: auto;
+    bottom: calc(100% + 8px);
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: 62vh;
+    box-shadow: var(--shadow-strong), var(--shadow-soft);
+    transform: translateY(16px);
+    pointer-events: none;
+  }
+
+  .drawer.mobile.active {
+    transform: none;
+    pointer-events: auto;
   }
 
   :deep(.pane) {

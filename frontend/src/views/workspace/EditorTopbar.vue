@@ -4,7 +4,6 @@
   const activeIndex = defineModel({ type: Number, required: true });
   const focusMode = inject("focusMode");
   const file = inject("file");
-  const fileSettings = inject("fileSettings");
   const isCompiling = inject("isCompiling", ref(false));
   const syncBtnRef = ref(null);
 
@@ -109,7 +108,7 @@
     justify-content: space-between;
     height: 48px;
     border-top-left-radius: 16px;
-    background-color: v-bind(fileSettings.background);
+    background-color: var(--surface-page);
     opacity: 1;
     transform: translateY(0);
     will-change: opacity, transform, width;

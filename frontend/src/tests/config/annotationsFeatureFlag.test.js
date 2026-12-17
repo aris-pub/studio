@@ -76,7 +76,7 @@ describe("annotations feature flag OFF", () => {
     await flushPromises();
 
     // Control: the manuscript itself renders (mount succeeded).
-    expect(wrapper.find(".manuscriptwrapper").exists()).toBe(true);
+    expect(wrapper.find(".rsm-mount").exists()).toBe(true);
     // Gate: the Mark/Note/Comment toolbar is not mounted.
     expect(wrapper.find('[data-testid="annotation-menu-stub"]').exists()).toBe(false);
   });

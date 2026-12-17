@@ -6,12 +6,6 @@
 
   const contextSubItems = computed(() => [
     {
-      icon: "FileText",
-      text: "File Display",
-      active: route?.path === "/settings/document",
-      route: "/settings/document",
-    },
-    {
       icon: "Settings2",
       text: "Preferences",
       active: route?.path === "/settings/preferences",

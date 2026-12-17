@@ -15,7 +15,6 @@ from .user import AvatarColor, ProfilePicture, User, UserSettings
 from .file import (
     File,
     FileAsset,
-    FileSettings,
     FileStatus,
     FileVersion,
     Reaction,
@@ -37,7 +36,6 @@ __all__ = [
     "UserSettings",
     "File",
     "FileAsset",
-    "FileSettings",
     "FileStatus",
     "FileVersion",
     "Reaction",

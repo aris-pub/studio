@@ -10,7 +10,6 @@ from aris.models import (
     AnnotationVisibility,
     AvatarColor,
     File,
-    FileSettings,
     FileStatus,
     Reaction,
     User,
@@ -85,23 +84,6 @@ def test_avatar_color_random(monkeypatch):
 def test_file_status_values():
     """Ensure FileStatus enum members have the correct labels."""
     assert FileStatus.DRAFT.value == "DRAFT"
-
-
-def test_file_settings_column_defaults():
-    """Ensure FileSettings columns are configured with the expected defaults."""
-    table = FileSettings.__table__
-    # background default
-    assert table.columns["background"].default.arg == "var(--surface-page)"
-    # font size
-    assert table.columns["font_size"].default.arg == "16px"
-    # line height
-    assert table.columns["line_height"].default.arg == "1.5"
-    # font family
-    assert table.columns["font_family"].default.arg == "Source Sans 3"
-    # margin width
-    assert table.columns["margin_width"].default.arg == "16px"
-    # columns count
-    assert table.columns["columns"].default.arg == 1
 
 
 async def test_annotation_creation(db_session):

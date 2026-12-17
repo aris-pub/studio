@@ -23,7 +23,6 @@ import { nextTick } from "vue";
 import { mount } from "@vue/test-utils";
 import * as Y from "yjs";
 import WorkspaceView from "@/views/workspace/View.vue";
-import { File } from "@/models/File.js";
 import * as KSMod from "@/composables/useKeyboardShortcuts.js";
 import { extractSourceAnchor } from "@/utils/sourceAnchor.js";
 
@@ -47,13 +46,11 @@ vi.mock("@/utils/sourceAnchor.js", () => ({
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("WorkspaceView", () => {
-  let getSettingsSpy;
   let useKSSpy;
   let fileStore;
   const api = { post: vi.fn() };
 
   beforeEach(() => {
-    getSettingsSpy = vi.spyOn(File, "getSettings").mockResolvedValue({ theme: "dark" });
     useKSSpy = vi.spyOn(KSMod, "useKeyboardShortcuts").mockImplementation(() => {});
     fileStore = { value: { files: { 42: { id: 42, content: "abc" } } } };
   });
@@ -93,19 +90,6 @@ describe("WorkspaceView", () => {
     expect(canvas.props("modelValue")).toEqual(wrapper.vm.file);
     expect(canvas.props("showEditor")).toBe(false);
     expect(canvas.props("showSearch")).toBe(false);
-  });
-
-  it("fetches file settings on mount and updates fileSettings", async () => {
-    const wrapper = mount(WorkspaceView, {
-      global: {
-        provide: { fileStore, api, mobileMode: false },
-        stubs: { Sidebar: true, Canvas: true },
-      },
-    });
-    await nextTick();
-    await flushPromises();
-    expect(getSettingsSpy).toHaveBeenCalledWith(wrapper.vm.file, api);
-    expect(wrapper.vm.fileSettings).toEqual({ theme: "dark" });
   });
 
   it("toggles showEditor and showSearch when Sidebar emits events", async () => {

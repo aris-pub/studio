@@ -39,10 +39,6 @@
   const annotations = reactive(demoAnnotations);
   provide("annotations", annotations);
 
-  // Demo file settings
-  const fileSettings = ref(demoFile._settings);
-  provide("fileSettings", fileSettings);
-
   // Panel component management
   const showEditor = ref(false);
   const showSearch = ref(false);

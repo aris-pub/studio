@@ -18,7 +18,6 @@ from aris.models import (
     FileAsset,
     FilePermission,
     FileRole,
-    FileSettings,
     FileVersion,
     ProfilePicture,
     Tag,
@@ -63,7 +62,6 @@ async def test_hard_delete_cascades_and_preserves_attribution(
             file_id=own.id,
             owner_id=test_user.id,
         ),
-        "settings": FileSettings(user_id=test_user.id, file_id=own.id),
         "permission": FilePermission(
             file_id=own.id,
             user_id=test_user.id,
@@ -97,7 +95,6 @@ async def test_hard_delete_cascades_and_preserves_attribution(
         "message": AnnotationMessage,
         "version": FileVersion,
         "asset": FileAsset,
-        "settings": FileSettings,
         "permission": FilePermission,
         "tag": Tag,
         "user_settings": UserSettings,

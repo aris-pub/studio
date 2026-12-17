@@ -208,13 +208,6 @@
     { immediate: true }
   );
 
-  const fileSettings = ref({});
-  onMounted(async () => {
-    const fromDb = await File.getSettings(file.value, api);
-    Object.assign(fileSettings.value, fromDb);
-  });
-  provide("fileSettings", fileSettings);
-
   // Panel component management (persisted across refresh)
   const showEditor = useLocalStorage("ws-panel-editor", false);
   const showSearch = useLocalStorage("ws-panel-search", false);
@@ -499,7 +492,7 @@
     gap: 16px;
     position: relative;
     left: 64px;
-    background: v-bind(fileSettings.background);
+    background: var(--surface-page);
     border-radius: 16px;
   }
 

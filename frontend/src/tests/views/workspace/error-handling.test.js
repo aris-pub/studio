@@ -21,7 +21,6 @@ vi.mock("@/composables/useCollabSession", async () => {
 import { nextTick } from "vue";
 import { mount } from "@vue/test-utils";
 import WorkspaceView from "@/views/workspace/View.vue";
-import { File } from "@/models/File.js";
 
 const pushMock = vi.fn();
 const mockRoute = vi.fn(() => ({ params: { file_id: "42" } }));
@@ -43,11 +42,8 @@ vi.mock("@/views/workspace/EditorCodeMirror.vue", () => ({
 }));
 
 describe("WorkspaceView Error Handling", () => {
-  let getSettingsSpy;
-
   beforeEach(() => {
     pushMock.mockClear();
-    getSettingsSpy = vi.spyOn(File, "getSettings");
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -213,55 +209,6 @@ describe("WorkspaceView Error Handling", () => {
     expect(pushMock).toHaveBeenCalledWith({ name: "NotFound" });
   });
 
-  it("should handle File.getSettings API failure", async () => {
-    const apiError = new Error("Settings API failed");
-
-    // Mock with proper error handling
-    getSettingsSpy.mockImplementation(() => {
-      return Promise.reject(apiError).catch(() => {
-        // Silently catch the error to prevent unhandled rejection
-        return {};
-      });
-    });
-
-    const fileStore = {
-      value: {
-        files: [{ id: 42, content: "test file" }],
-        isLoading: false,
-      },
-    };
-
-    const mockApi = {
-      get: vi.fn().mockResolvedValue({ data: "<h1>Mock Content</h1>" }),
-      post: vi.fn().mockResolvedValue({ data: "success" }),
-    };
-
-    mount(WorkspaceView, {
-      global: {
-        provide: {
-          fileStore,
-          api: mockApi,
-          mobileMode: false,
-        },
-        stubs: {
-          Sidebar: { template: "<div />" },
-          Canvas: { template: "<div />" },
-          Icon: { template: "<div />" },
-        },
-      },
-    });
-
-    await nextTick();
-
-    // Wait for any async operations
-    await vi.waitFor(() => {
-      expect(getSettingsSpy).toHaveBeenCalled();
-    });
-
-    // Should handle settings loading error gracefully
-    // Component should still render even if settings fail
-  });
-
   it("should handle malformed file data", async () => {
     const fileStore = {
       value: {
@@ -378,12 +325,6 @@ describe("WorkspaceView Error Handling", () => {
   });
 
   it("should handle concurrent file operations", async () => {
-    let resolveSettings;
-    const settingsPromise = new Promise((resolve) => {
-      resolveSettings = resolve;
-    });
-    getSettingsSpy.mockReturnValue(settingsPromise);
-
     const fileStore = {
       value: {
         files: [{ id: 42, content: "test" }],
@@ -411,12 +352,7 @@ describe("WorkspaceView Error Handling", () => {
 
     await nextTick();
 
-    // Simulate file change while settings are loading
     fileStore.value.files[0].content = "modified content";
-    await nextTick();
-
-    // Resolve settings
-    resolveSettings({ theme: "dark" });
     await nextTick();
   });
 });

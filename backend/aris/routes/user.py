@@ -759,7 +759,6 @@ async def export_user_data(
             .options(
                 selectinload(User.files),
                 selectinload(User.tags),
-                selectinload(User.file_settings),
                 selectinload(User.user_settings),
                 selectinload(User.file_assets),
                 selectinload(User.profile_picture),
@@ -790,7 +789,6 @@ async def export_user_data(
             "files": [],
             "tags": [],
             "user_settings": None,
-            "file_settings": [],
             "file_assets": [],
         }
 
@@ -851,27 +849,6 @@ async def export_user_data(
                 "updated_at": settings.updated_at.isoformat() if settings.updated_at else None,
             }
 
-        # Add file settings
-        file_settings_list: List[Dict[str, Any]] = export_data["file_settings"]
-        for file_setting in user.file_settings:
-            if not file_setting.deleted_at:
-                file_settings_list.append(
-                    {
-                        "file_id": file_setting.file_id,
-                        "background": file_setting.background,
-                        "font_size": file_setting.font_size,
-                        "line_height": file_setting.line_height,
-                        "font_family": file_setting.font_family,
-                        "margin_width": file_setting.margin_width,
-                        "columns": file_setting.columns,
-                        "created_at": file_setting.created_at.isoformat()
-                        if file_setting.created_at
-                        else None,
-                        "updated_at": file_setting.updated_at.isoformat()
-                        if file_setting.updated_at
-                        else None,
-                    }
-                )
 
         # Add file assets (without binary content for size reasons)
         file_assets_list: List[Dict[str, Any]] = export_data["file_assets"]

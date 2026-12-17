@@ -399,12 +399,13 @@ test.describe("Mobile Sidebar Navigation UX @auth @mobile-only", () => {
       await expect(settingsItem).toHaveClass(/active/);
       await expect(homeItem).not.toHaveClass(/active/);
 
-      // Should show settings sub-navigation items
-      await mobileHelpers.expectToBeVisible(
+      // Preferences is the only settings page: document display is in the
+      // workspace's settings drawer.
+      await expect(
         page.locator(
           '.sb-wrapper.drawer-open .sidebar-content [data-sidebar-subitem="File Display"]'
         )
-      );
+      ).toHaveCount(0);
       await mobileHelpers.expectToBeVisible(
         page.locator(
           '.sb-wrapper.drawer-open .sidebar-content [data-sidebar-subitem="Preferences"]'

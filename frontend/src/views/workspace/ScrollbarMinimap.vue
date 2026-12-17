@@ -751,3 +751,11 @@
     cursor: pointer;
   }
 </style>
+
+<style>
+  /* The Map tile of the Reading panel in the settings drawer, as on an RSM page.
+     Unscoped: in a scoped block, Vue keeps only the :global() part of a rule. */
+  html[data-reading-minimap="off"] .scrollbar-minimap.workspace {
+    display: none;
+  }
+</style>

@@ -30,7 +30,6 @@ from aris.routes import (
     file_export_router,
     file_import_router,
     file_reactions_router,
-    file_settings_router,
     internal_router,
     invitations_router,
     lsp_router,
@@ -384,7 +383,6 @@ app.include_router(permissions_router, prefix="/files", tags=["permissions"])
 app.include_router(invitations_router, tags=["invitations"])
 app.include_router(versions_router, tags=["versions"])
 app.include_router(tag_router, tags=["tags"])
-app.include_router(file_settings_router, tags=["file-settings"])
 app.include_router(user_settings_router, tags=["user-settings"])
 app.include_router(render_router, tags=["render"])
 app.include_router(signup_router, tags=["signup"])
@@ -528,6 +526,14 @@ def find_braiid_dir():
 @app.get("/braiid/pygments.css", include_in_schema=False)
 async def braiid_pygments_css():
     return FileResponse(Path(find_rsm_static_dir()) / "pygments.css", media_type="text/css")
+
+
+@app.get("/reading-panel", include_in_schema=False)
+async def reading_panel():
+    """The markup of RSM's Reading panel, which Studio's settings drawer shows."""
+    import rsm
+
+    return {"html": rsm.reading_panel()}
 
 
 app.mount(

@@ -13,7 +13,6 @@ from ..models import (
     FileAsset,
     FilePermission,
     FileRole,
-    FileSettings,
     FileVersion,
     ProfilePicture,
     Signup,
@@ -77,11 +76,10 @@ async def create_user(name: str, initials: str, email: str, password_hash: str, 
     Returns
     -------
     User
-        The newly created user object with default file settings.
+        The newly created user object.
 
     Notes
     -----
-    Creates default FileSettings for the user with standard display preferences.
     The function commits the transaction and refreshes the user object before returning.
     """
     user = await build_new_user(name, initials, email, password_hash, db)
@@ -93,7 +91,7 @@ async def create_user(name: str, initials: str, email: str, password_hash: str, 
 async def build_new_user(
     name: str, initials: str, email: str, password_hash: str, db: AsyncSession
 ) -> User:
-    """Add a new user and their default settings to the session, without committing.
+    """Add a new user to the session, without committing.
 
     Lets a caller include user creation in a larger transaction (the magic-link
     invite consume must create the user, grant the permission, and mark the invite
@@ -106,18 +104,6 @@ async def build_new_user(
     db.add(user)
     await db.flush()  # Flush to get the user.id without committing
 
-    db.add(
-        FileSettings(
-            file_id=None,  # NULL for default settings
-            user_id=user.id,
-            background="var(--surface-page)",
-            font_size="16px",
-            line_height="1.5",
-            font_family="Source Sans 3",
-            margin_width="16px",
-            columns=1,
-        )
-    )
     return user
 
 
@@ -218,9 +204,6 @@ async def soft_delete_user(user_id: int, db: AsyncSession, deleted_by: int | Non
         # attribution only), so they are deliberately not matched by uploader.
         update(FileAsset).where(FileAsset.file_id.in_(owned_files)),
         update(FileVersion).where(FileVersion.file_id.in_(owned_files)),
-        update(FileSettings).where(
-            or_(FileSettings.user_id == user_id, FileSettings.file_id.in_(owned_files))
-        ),
         update(Annotation).where(
             or_(Annotation.owner_id == user_id, Annotation.file_id.in_(owned_files))
         ),

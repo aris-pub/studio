@@ -116,7 +116,6 @@ describe("Canvas Layout", () => {
     mobileMode: ref(false),
     focusMode: ref(false),
     drawerOpen: ref(false),
-    fileSettings: ref({ background: "#ffffff" }),
     annotations: reactive([
       { id: 1, type: "comment", content: "Test comment" },
       { id: 2, type: "note", content: "Test note" },
@@ -125,10 +124,14 @@ describe("Canvas Layout", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useElementSize).mockImplementation(() => ({
-      width: ref(1200),
-      height: ref(800),
-    }));
+    // Canvas measures the middle column, the right column, the manuscript
+    // column and the inner pane, in that order. The manuscript column is the
+    // Reading width, 720px here.
+    let sizeCall = 0;
+    vi.mocked(useElementSize).mockImplementation(() => {
+      sizeCall += 1;
+      return { width: ref(sizeCall % 4 === 3 ? 720 : 1200), height: ref(800) };
+    });
   });
 
   const createWrapper = (props = {}, provides = {}) => {

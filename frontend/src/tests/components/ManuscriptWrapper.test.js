@@ -19,38 +19,6 @@ describe("ManuscriptWrapper.vue", () => {
     onloadStub.mockReset();
   });
 
-  it("applies settings as inline styles on the mount point", async () => {
-    // The redesign renders htmlString directly into mount-point-ref via DOM
-    // manipulation (onload/onrender hooks), replacing the previous child
-    // <Manuscript> component. Verify the settings reach the mount point as
-    // inline styles, which is the contract this wrapper is responsible for.
-    const html = "<div>content</div>";
-    const settings = {
-      background: "rgb(255, 0, 0)",
-      fontSize: "18px",
-      lineHeight: "1.6",
-      fontFamily: "Inter",
-      marginWidth: "2rem",
-    };
-    const api = { defaults: { baseURL: "" } };
-    const wrapper = mount(ManuscriptWrapper, {
-      props: { htmlString: html, keys: true, settings },
-      global: {
-        provide: { api },
-        stubs: { Teleport: true, AnnotationMenu: true },
-      },
-    });
-    await flushPromises();
-    await nextTick();
-    const mountPoint = wrapper.find(".manuscriptwrapper");
-    expect(mountPoint.exists()).toBe(true);
-    const style = mountPoint.attributes("style") || "";
-    expect(style).toContain("background-color: rgb(255, 0, 0)");
-    expect(style).toContain("font-size: 18px");
-    expect(style).toContain("line-height: 1.6");
-    expect(style).toContain("font-family: Inter");
-  });
-
   // Removed: "calls onload with element and keys option" test
   // This test involved complex external script loading and DOM integration
   // that should be tested in E2E tests rather than unit tests

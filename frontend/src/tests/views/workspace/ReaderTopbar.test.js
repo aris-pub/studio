@@ -47,8 +47,11 @@ describe("ReaderTopbar — collapsed state is height:0 or opacity-only (std-vw2m
     expect(canvasStyle).toMatch(/\.dock\.top\.middle\s*\{[^}]*background/s);
   });
 
-  it("Canvas Dock parent matches manuscript width (720px)", () => {
-    expect(canvasStyle).toMatch(/\.dock\.top\.middle\s*\{[^}]*max-width:\s*720px/s);
+  it("Canvas Dock parent matches manuscript width (the Reading width)", () => {
+    expect(canvasStyle).toMatch(
+      /\.dock\.top\.middle\s*\{[^}]*max-width:\s*var\(--content-max-width\)/s
+    );
+    expect(canvasStyle).toMatch(/\.dock\.main\s*\{[^}]*max-width:\s*var\(--content-max-width\)/s);
   });
 });
 
@@ -95,8 +98,10 @@ describe("ReaderTopbar — consistent width strategy (std-rqdi)", () => {
     expect(topbarStyle).not.toMatch(/\.topbar\s*\{[^}]*max-width/s);
   });
 
-  it("Dock parent has max-width: 720px matching manuscript", () => {
-    expect(canvasStyle).toMatch(/\.dock\.top\.middle\s*\{[^}]*max-width:\s*720px/s);
+  it("Dock parent has the manuscript's max-width (the Reading width)", () => {
+    expect(canvasStyle).toMatch(
+      /\.dock\.top\.middle\s*\{[^}]*max-width:\s*var\(--content-max-width\)/s
+    );
   });
 });
 
