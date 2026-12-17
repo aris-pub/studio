@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
@@ -520,6 +521,14 @@ def find_braiid_dir():
     if braiid_dir.exists():
         return str(braiid_dir)
     raise RuntimeError(f"Braiid directory not found at {braiid_dir}")
+
+
+# braiid.css imports pygments.css by a relative address, but RSM ships that file
+# in rsm/static, not in braiid/. Registered before the /braiid mount so it wins.
+@app.get("/braiid/pygments.css", include_in_schema=False)
+async def braiid_pygments_css():
+    return FileResponse(Path(find_rsm_static_dir()) / "pygments.css", media_type="text/css")
+
 
 app.mount(
     "/braiid",
