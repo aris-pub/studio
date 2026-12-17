@@ -7,6 +7,12 @@ html, body {
   width: 100%;
 }
 
+:root {
+  /* The workspace's bottom bar on phones: an icon over its label, with the
+     home indicator's space under it where the phone has one. */
+  --mobile-bar-height: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
 /* Annotation highlight marks */
 mark[data-annotation-id] {
   background-color: var(--purple-200);
