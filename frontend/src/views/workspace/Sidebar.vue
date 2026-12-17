@@ -211,8 +211,8 @@
   }
 
   .sb-wrapper.mobile {
-    padding: 0;
-    height: 48px;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    height: var(--mobile-bar-height);
     width: 100%;
     top: unset;
     bottom: 0;

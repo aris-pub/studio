@@ -678,7 +678,7 @@
 
   .outer.mobile {
     padding-top: 0;
-    height: calc(100% - 48px);
+    height: calc(100% - var(--mobile-bar-height));
     border-radius: 0;
   }
 

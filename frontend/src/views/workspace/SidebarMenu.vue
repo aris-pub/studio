@@ -168,6 +168,7 @@
     display: flex;
     width: 100%;
     padding-inline: 16px;
+    padding-block: 3px 0;
     justify-content: space-between;
     position: fixed;
     left: 0;
