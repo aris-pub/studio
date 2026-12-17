@@ -120,6 +120,15 @@
       type: [String, Array, Object],
       default: null,
     },
+
+    /**
+     * On a phone, open as a full-width list just above the bottom bar instead
+     * of a card in the middle of the screen
+     */
+    sheet: {
+      type: Boolean,
+      default: false,
+    },
   });
   defineOptions({ inheritAttrs: false });
 
@@ -148,6 +157,7 @@
 
   // Mobile positioning override
   const menuStyles = computed(() => {
+    if (mobileMode.value && props.sheet) return {};
     if (mobileMode.value) {
       return {
         position: "fixed",
@@ -164,7 +174,11 @@
   });
 
   const menuClasses = computed(() => {
-    const classes = ["context-menu", { "context-menu--mobile": mobileMode?.value }];
+    const classes = [
+      "context-menu",
+      { "context-menu--mobile": mobileMode?.value && !props.sheet },
+      { "context-menu--sheet": mobileMode?.value && props.sheet },
+    ];
 
     if (props.menuClass) {
       classes.push(props.menuClass);
@@ -319,6 +333,31 @@
     max-width: 320px;
     max-height: 80vh;
     overflow-y: auto;
+  }
+
+  .context-menu.context-menu--sheet {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--mobile-bar-height) + 8px);
+    max-height: 62vh;
+    overflow-y: auto;
+
+    & > *:not(:last-child) {
+      margin-bottom: 0;
+    }
+
+    & .item {
+      min-height: 52px;
+      padding-left: 20px;
+      gap: 16px;
+      font-size: 17px;
+    }
+
+    & .item .tabler-icon {
+      width: 24px;
+      height: 24px;
+    }
   }
 
   .context-menu-trigger {

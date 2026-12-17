@@ -68,6 +68,18 @@
 
   const focusMode = inject("focusMode");
   const mobileMode = inject("mobileMode");
+
+  // On a phone the drawers open from the "more" list. While one is open, "more"
+  // shows as pressed and a tap on it closes the drawer.
+  const onMore = (toggle) => {
+    if (drawerOpen.value) {
+      items.value.forEach((item) => {
+        if (item.type === "drawer") item.state = false;
+      });
+    } else {
+      toggle();
+    }
+  };
   const xsMode = inject("xsMode");
   const router = useRouter();
 </script>
@@ -109,17 +121,22 @@
           @off="emit('off', idx)"
         />
       </template>
-      <ContextMenu variant="slot">
-        <template #trigger="{ toggle }">
-          <Button icon="Menu3" kind="ghost" data-testid="mobile-menu-button" @click="toggle" />
+      <ContextMenu variant="slot" sheet>
+        <template #trigger="{ toggle, isOpen }">
+          <SidebarItem
+            :model-value="isOpen || drawerOpen"
+            icon="Menu3"
+            label="more"
+            data-testid="mobile-menu-button"
+            @update:model-value="onMore(toggle)"
+          />
         </template>
         <template v-for="(it, idx) in items" :key="it.name + idx">
           <ContextMenuItem
             v-if="it.type === 'drawer'"
             :icon="it.icon"
             :caption="it.label"
-            @on="emit('on', idx)"
-            @off="emit('off', idx)"
+            @click="it.state = true"
           />
         </template>
       </ContextMenu>
