@@ -187,6 +187,24 @@ describe("Canvas Layout", () => {
       expect(frame.find(":scope > .inner.right").exists()).toBe(true);
     });
 
+    it("drops the card when the editor is closed and there are no comments", async () => {
+      wrapper = createWrapper({ showEditor: false }, { annotations: ref([]) });
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find(".preview-frame").classes()).toContain("full-page");
+    });
+
+    it("keeps the card when there are comments", async () => {
+      wrapper = createWrapper({ showEditor: false });
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find(".preview-frame").classes()).not.toContain("full-page");
+    });
+
+    it("keeps the card when the editor is open", async () => {
+      wrapper = createWrapper({ showEditor: true });
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find(".preview-frame").classes()).not.toContain("full-page");
+    });
+
     it("should have proper CSS classes for layout", async () => {
       wrapper = createWrapper();
       await wrapper.vm.$nextTick();
