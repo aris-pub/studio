@@ -57,6 +57,7 @@ function createWrapper({ apiMock } = {}) {
     global: {
       provide: {
         api,
+        showVersion: vi.fn(),
         mobileMode: ref(false),
         ytext: ytextRef,
       },

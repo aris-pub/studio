@@ -28,12 +28,14 @@ global.File = class File {
 
 describe("Editor Integration Tests", () => {
   let mockApi;
+  let showVersion;
   let mockFile;
   let useKeyboardShortcutsSpy;
 
   beforeEach(() => {
     vi.clearAllMocks();
 
+    showVersion = vi.fn();
     mockApi = {
       get: vi.fn().mockResolvedValue({ data: {} }),
       post: vi.fn().mockResolvedValue({ data: "" }),
@@ -65,7 +67,7 @@ describe("Editor Integration Tests", () => {
     mount(Editor, {
       props: { modelValue: mockFile.value },
       global: {
-        provide: { api: mockApi, user: { id: 1 }, ytext: ytextRef },
+        provide: { api: mockApi, showVersion, user: { id: 1 }, ytext: ytextRef },
         stubs: { ...defaultStubs, ...overrides },
       },
     });
@@ -77,7 +79,7 @@ describe("Editor Integration Tests", () => {
           modelValue: mockFile.value,
         },
         global: {
-          provide: { api: mockApi, user: { id: 1 } },
+          provide: { api: mockApi, showVersion, user: { id: 1 } },
           stubs: {
             EditorCodeMirror: { template: "<div />" },
             Editor: {
@@ -103,7 +105,7 @@ describe("Editor Integration Tests", () => {
           },
         },
         global: {
-          provide: { api: mockApi, user: { id: 1 } },
+          provide: { api: mockApi, showVersion, user: { id: 1 } },
           stubs: {
             EditorCodeMirror: { template: "<div />" },
             Editor: {
@@ -291,7 +293,8 @@ describe("Editor Integration Tests", () => {
     });
 
     it("Cmd+S triggers compile", async () => {
-      mockApi.post.mockResolvedValue({ data: "<h1>ok</h1>" });
+      const preview = { head: "", body: "<h1>ok</h1>", init_script: "" };
+      mockApi.post.mockResolvedValue({ data: preview });
       ytextRef.value = { toString: () => "source" };
 
       mountEditor();
@@ -303,6 +306,9 @@ describe("Editor Integration Tests", () => {
         source: "source",
         file_id: 42,
       });
+      // The compiled version goes into the preview like the version loaded
+      // with the file.
+      expect(showVersion).toHaveBeenCalledWith(preview);
 
       ytextRef.value = null;
     });

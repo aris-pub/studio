@@ -120,6 +120,22 @@
   // Head injection composable
   const { injectHeadContent, processStructuredContent } = useHeadInjection(api);
 
+  // Puts a version of the paper into the preview: the version loaded with the
+  // file, and the version from each compile in the editor.
+  const showVersion = async (data, cancelled = () => false) => {
+    // RSM's prepaint.js is one of the head scripts and sets html.rsm-loading,
+    // which hides the paper until RSM's setup is done. It has to run before the
+    // paper is mounted, as on an RSM page. When it ran later, a paper that was
+    // already shown was hidden again for 3 seconds.
+    await injectHeadContent(data.head);
+    if (cancelled() || !file.value) return;
+    file.value.html = data.body;
+    file.value._structuredProcessed = true;
+    loadedFileId.value = file.value.id;
+    await processStructuredContent(data, manuscriptRef);
+  };
+  provide("showVersion", showVersion);
+
   // The paper is mounted only after this view has loaded the HTML that the
   // preview shows. A file from the file list already has an HTML (rendered with
   // no sidebar, for the home minimap), and RSM's full setup runs only for the
@@ -148,17 +164,7 @@
 
           // Check if we got a structured response
           if (data && typeof data === "object" && data.body) {
-            // RSM's prepaint.js is one of the head scripts and sets
-            // html.rsm-loading, which hides the paper until RSM's setup is
-            // done. It has to run before the paper is mounted, as on an RSM
-            // page. When it ran later, a paper that was already shown was
-            // hidden again for 3 seconds.
-            await injectHeadContent(data.head);
-            if (cancelled || !file.value) return;
-            file.value.html = data.body;
-            file.value._structuredProcessed = true;
-            loadedFileId.value = file.value.id;
-            await processStructuredContent(data, manuscriptRef);
+            await showVersion(data, () => cancelled);
           } else {
             // Fallback to plain HTML response
             file.value.html = data;

@@ -72,8 +72,9 @@ async def render_private(data: FileRenderObject, db: AsyncSession = Depends(get_
     """Private endpoint for rendering RSM with database assets.
 
     Renders the request body's RSM source for a specific file with access to
-    uploaded assets. This endpoint is render-only: it does NOT write source to
-    the database. The Y.js collaboration loop is the sole writer of files.source.
+    uploaded assets, as the same {head, body, init_script} preview that the
+    file's structured content gives. This endpoint is render-only: it does NOT
+    write source to the database. The Y.js collaboration loop is the sole writer of files.source.
 
     ``file_id`` arrives in the body, so the ``require_view`` path dependency
     cannot be used; the VIEW check is enforced inline. Without it, any
@@ -82,4 +83,4 @@ async def render_private(data: FileRenderObject, db: AsyncSession = Depends(get_
     """
     if not await has_permission(data.file_id, user.id, PermissionLevel.VIEW, db):
         raise forbidden_exception("You do not have access to this file")
-    return await crud.render_with_assets(data.source, data.file_id, db, user.id)
+    return await crud.render_structured(data.source, data.file_id, db)

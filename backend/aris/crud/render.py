@@ -89,48 +89,18 @@ async def render(src: str):
     return result
 
 
-async def render_with_assets(src: str, file_id: int, db: AsyncSession, user_id: int):
-    """Render RSM source to HTML with database asset resolution."""
-    logger.debug(f"Starting RSM render with assets for {len(src)} characters, file_id={file_id}")
-    start_time = time.time()
-    
-    try:
-        # Create asset resolver for this file with pre-loaded assets
-        asset_resolver = await FileAssetResolver.create_for_file(file_id, db)
-
-        # to_thread: rsm.render is CPU-bound; running it inline would block the
-        # event loop (and the whole uvicorn worker) for the length of the compile.
-        # source_offsets=True stamps data-source-start/-end on blocks and inline
-        # spans, which the annotation anchoring (sourceAnchor.js) needs. Without it
-        # the editor preview carries no source offsets and no annotation can be made.
-        # copy_source=False drops the hidden full-source div (the copy-source modal
-        # feature), which otherwise duplicates the source text into the DOM.
-        result = await asyncio.to_thread(
-            rsm.render,
-            src,
-            handrails=True,
-            source_offsets=True,
-            copy_source=False,
-            asset_resolver=asset_resolver,
-        )
-        render_time = time.time() - start_time
-        logger.debug(f"RSM render with assets completed successfully in {render_time:.3f}s")
-    except (rsm.RSMApplicationError, RSMNodeError) as e:
-        render_time = time.time() - start_time
-        logger.error(f"RSM render with assets failed after {render_time:.3f}s: {e}")
-        result = ""
-    return result
-
-
 async def render_structured(
     src: str, file_id: Optional[int] = None, db: Optional[AsyncSession] = None
 ) -> dict:
-    """Render RSM source to structured content: {head, body, init_script}.
+    """Render RSM source for the preview: {head, body, init_script}.
+
+    Every preview of a paper is rendered here: the paper's own view and each
+    compile in the editor. The body has RSM's sidebar, and the source offsets
+    that annotations need, but not the hidden copy of the source.
 
     With a db session and file_id it resolves the file's database assets,
-    otherwise it renders without them. Added in std-g6rtr0 as the direct
-    structured render. Never raises: on failure it
-    returns a fallback body so callers always get a dict.
+    otherwise it renders without them. Never raises: on failure it returns a
+    fallback body so callers always get a dict.
     """
     try:
         if db is not None and file_id is not None:
@@ -140,12 +110,18 @@ async def render_structured(
                 src,
                 handrails=True,
                 sidebar=True,
+                copy_source=False,
                 asset_resolver=asset_resolver,
                 structured=True,
             )
         else:
             rendered = await asyncio.to_thread(
-                rsm.build, src, handrails=True, sidebar=True, structured=True
+                rsm.build,
+                src,
+                handrails=True,
+                sidebar=True,
+                copy_source=False,
+                structured=True,
             )
         if not isinstance(rendered, dict):
             logger.error(

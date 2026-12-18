@@ -15,6 +15,7 @@
   const tabIndex = ref(0);
 
   const api = inject("api");
+  const showVersion = inject("showVersion");
   const mobileMode = inject("mobileMode");
   const ytext = inject("ytext", shallowRef(null));
 
@@ -25,6 +26,9 @@
 
   const doCompile = async () => {
     isCompiling.value = true;
+    // Counted from the start, so that edits made while a compile runs wait
+    // for the debounce instead of starting more compiles.
+    lastCompileTime = Date.now();
     try {
       let source = "";
       if (ytext.value) {
@@ -34,8 +38,7 @@
         source,
         file_id: file.value.id,
       });
-      file.value.html = response.data;
-      lastCompileTime = Date.now();
+      await showVersion(response.data);
     } finally {
       isCompiling.value = false;
     }
