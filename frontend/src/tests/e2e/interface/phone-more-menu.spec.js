@@ -30,7 +30,17 @@ test.describe("Phone: the more menu and its drawers @auth", () => {
     await page.click(`${MORE} button`);
     const list = page.locator(".context-menu");
     await expect(list).toBeVisible();
-    await expect(list.locator(".item")).toHaveText(["versions", "settings", "share", "file"]);
+    // RSM's views from the paper's own bar come first. A new file has no
+    // sections or proofs, so only Pinned and Copy link apply. Reading is left
+    // out, because settings shows the same choices.
+    await expect(list.locator(".item")).toHaveText([
+      "Pinned",
+      "Copy link",
+      "versions",
+      "settings",
+      "share",
+      "file",
+    ]);
 
     const bar = await box(page, ".sb-wrapper.mobile");
     const sheet = await box(page, ".context-menu");
@@ -42,6 +52,35 @@ test.describe("Phone: the more menu and its drawers @auth", () => {
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) {
       expect(height).toBeGreaterThanOrEqual(48);
     }
+  });
+
+  test("RSM's own bar is hidden, so the screen has one bar", async ({ page }) => {
+    await expect(page.locator(".rail-strip")).toBeHidden();
+  });
+
+  test("an RSM view opens as RSM's sheet above Studio's bar", async ({ page }) => {
+    await page.click(`${MORE} button`);
+    await page.locator(".context-menu .item", { hasText: "Pinned" }).click();
+    await expect(page.locator(".context-menu")).toHaveCount(0);
+    await expect(page.locator("#rsm-sidebar.open")).toBeVisible();
+    const bar = await box(page, ".sb-wrapper.mobile");
+    const sheet = await box(page, "#rsm-sidebar");
+    expect(Math.abs(sheet.bottom - (bar.top - 8))).toBeLessThanOrEqual(1);
+    expect(Math.abs(sheet.left - 8)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sheet.right - (412 - 8))).toBeLessThanOrEqual(1);
+  });
+
+  test('while an RSM view is open, "more" is pressed and a tap on it closes the view', async ({
+    page,
+  }) => {
+    await page.click(`${MORE} button`);
+    await page.locator(".context-menu .item", { hasText: "Pinned" }).click();
+    await expect(page.locator("#rsm-sidebar.open")).toBeVisible();
+    await expect(page.locator(`${MORE} button`)).toHaveAttribute("aria-pressed", "true");
+    await page.click(`${MORE} button`);
+    await expect(page.locator("#rsm-sidebar.open")).toHaveCount(0);
+    await expect(page.locator(".context-menu")).toHaveCount(0);
+    await expect(page.locator(`${MORE} button`)).toHaveAttribute("aria-pressed", "false");
   });
 
   for (const [label, heading] of [

@@ -1,5 +1,14 @@
 <script setup>
-  import { toRef, watch, watchEffect, inject, useTemplateRef } from "vue";
+  import {
+    ref,
+    toRef,
+    watch,
+    watchEffect,
+    inject,
+    useTemplateRef,
+    onMounted,
+    onBeforeUnmount,
+  } from "vue";
   import { useRouter } from "vue-router";
   import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts.js";
   import SidebarItem from "./SidebarItem.vue";
@@ -69,10 +78,44 @@
   const focusMode = inject("focusMode");
   const mobileMode = inject("mobileMode");
 
-  // On a phone the drawers open from the "more" list. While one is open, "more"
-  // shows as pressed and a tap on it closes the drawer.
+  // On a phone RSM's own bar is hidden, and its views are listed first in the
+  // "more" list instead. They are read from the bar in the rendered paper when
+  // the list opens, because the views on offer depend on the document. Reading
+  // is left out: settings shows the same choices. A tap presses RSM's button.
+  const rsmViews = ref([]);
+  const readRsmViews = () => {
+    const btns = document.querySelectorAll(
+      '.preview-frame .rail-strip-btn:is([data-mode="grouped"][data-view], [data-mode="both"])'
+    );
+    rsmViews.value = [...btns]
+      .filter((b) => b.dataset.view !== "reading" && b.getAttribute("aria-disabled") !== "true")
+      .map((b) => ({
+        button: b,
+        label: b.querySelector(".rail-strip-label")?.textContent || b.getAttribute("aria-label"),
+        icon: b.querySelector("svg")?.outerHTML || "",
+      }));
+  };
+
+  // RSM's sheet is open while html has the rail-open class (sidebar.js).
+  const rsmSheetOpen = ref(false);
+  let classWatch = null;
+  onMounted(() => {
+    const html = document.documentElement;
+    const read = () => (rsmSheetOpen.value = html.classList.contains("rail-open"));
+    read();
+    classWatch = new MutationObserver(read);
+    classWatch.observe(html, { attributes: true, attributeFilter: ["class"] });
+  });
+  onBeforeUnmount(() => classWatch?.disconnect());
+
+  // On a phone the drawers and RSM's views open from the "more" list. While one
+  // is open, "more" shows as pressed and a tap on it closes it. RSM's sheet
+  // closes from its own pressed button, as on RSM's bar.
   const onMore = (toggle) => {
-    if (drawerOpen.value) {
+    readRsmViews();
+    if (rsmSheetOpen.value) {
+      document.querySelector('.preview-frame .rail-strip-btn[data-view][aria-pressed="true"]')?.click();
+    } else if (drawerOpen.value) {
       items.value.forEach((item) => {
         if (item.type === "drawer") item.state = false;
       });
@@ -124,13 +167,21 @@
       <ContextMenu variant="slot" sheet>
         <template #trigger="{ toggle, isOpen }">
           <SidebarItem
-            :model-value="isOpen || drawerOpen"
+            :model-value="isOpen || drawerOpen || rsmSheetOpen"
             icon="Menu3"
             label="more"
             data-testid="mobile-menu-button"
             @update:model-value="onMore(toggle)"
           />
         </template>
+        <ContextMenuItem
+          v-for="view in rsmViews"
+          :key="view.label"
+          :icon-html="view.icon"
+          :caption="view.label"
+          @click="view.button.click()"
+        />
+        <div v-if="rsmViews.length" class="more-sep" role="separator" />
         <template v-for="(it, idx) in items" :key="it.name + idx">
           <ContextMenuItem
             v-if="it.type === 'drawer'"
@@ -179,6 +230,11 @@
     & > *:last-child {
       margin-bottom: 0px;
     }
+  }
+
+  .more-sep {
+    border-top: var(--border-extrathin) solid var(--border-primary);
+    margin: 6px 12px;
   }
 
   .sb-menu.mobile {
