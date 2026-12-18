@@ -139,12 +139,13 @@ async def render_structured(
                 rsm.build,
                 src,
                 handrails=True,
+                sidebar=True,
                 asset_resolver=asset_resolver,
                 structured=True,
             )
         else:
             rendered = await asyncio.to_thread(
-                rsm.build, src, handrails=True, structured=True
+                rsm.build, src, handrails=True, sidebar=True, structured=True
             )
         if not isinstance(rendered, dict):
             logger.error(

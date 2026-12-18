@@ -496,74 +496,74 @@
           <Editor v-model="file" />
         </div>
 
-        <div
-          v-if="!mobileMode || !showEditor"
-          ref="inner-right-ref"
-          data-testid="manuscript-container"
-          class="inner right"
-        >
-          <div ref="middle-column-ref" class="middle-column">
-            <Dock class="dock middle top">
-              <ReaderTopbar
-                :revealed="!isMainTitleVisible"
-                :show-title="topbarFullyRevealed"
-                :current-section="currentSection"
-                :search-active="showSearch"
-              >
-                <template v-if="showSearch" #search>
-                  <TopbarSearch />
-                </template>
-              </ReaderTopbar>
-            </Dock>
-            <Dock ref="main-dock-ref" class="dock middle main">
-              <ManuscriptWrapper
-                v-if="file.html && (!mobileMode || (mobileMode && !showEditor))"
-                ref="manuscript-ref"
-                data-testid="manuscript-viewer"
-                :class="{ 'title-visible': isMainTitleVisible }"
-                :html-string="file.html || ''"
-                :keys="true"
-                :show-footer="true"
-              />
-              <ManuscriptPresence
-                v-if="file.html && (!mobileMode || (mobileMode && !showEditor))"
-              />
-              <div
-                v-if="hasAnnotations && !mobileMode && showAnnotationCards"
-                ref="right-column-ref"
-                class="right-column"
-                :class="{ focus: focusMode }"
-              >
-                <DockableAnnotations aligned />
-              </div>
-            </Dock>
-          </div>
-
-          <Transition name="overlay-slide">
-            <div
-              v-if="
-                annotationsEnabled && annotationOverlayOpen && (!showAnnotationCards || focusMode)
-              "
-              ref="overlay-panel-ref"
-              class="annotation-overlay"
-              role="complementary"
-              aria-label="Annotations panel"
-              tabindex="-1"
-            >
-              <Pane :closable="true" @close="annotationOverlayOpen = false">
-                <template #header>
-                  <span class="overlay-header-title">
-                    <Icon name="MessageFilled" />
-                    <h3>Marginalia</h3>
-                  </span>
-                </template>
-                <DockableAnnotations />
-              </Pane>
+        <!-- RSM pins its phone bar and sheet to the nearest box with layout
+             containment. This frame does not scroll, so they stay at the bottom
+             of the preview while .inner.right scrolls under them. -->
+        <div v-if="!mobileMode || !showEditor" class="preview-frame">
+          <div ref="inner-right-ref" data-testid="manuscript-container" class="inner right">
+            <div ref="middle-column-ref" class="middle-column">
+              <Dock class="dock middle top">
+                <ReaderTopbar
+                  :revealed="!isMainTitleVisible"
+                  :show-title="topbarFullyRevealed"
+                  :current-section="currentSection"
+                  :search-active="showSearch"
+                >
+                  <template v-if="showSearch" #search>
+                    <TopbarSearch />
+                  </template>
+                </ReaderTopbar>
+              </Dock>
+              <Dock ref="main-dock-ref" class="dock middle main">
+                <ManuscriptWrapper
+                  v-if="file.html && (!mobileMode || (mobileMode && !showEditor))"
+                  ref="manuscript-ref"
+                  data-testid="manuscript-viewer"
+                  :class="{ 'title-visible': isMainTitleVisible }"
+                  :html-string="file.html || ''"
+                  :keys="true"
+                  :show-footer="true"
+                />
+                <ManuscriptPresence
+                  v-if="file.html && (!mobileMode || (mobileMode && !showEditor))"
+                />
+                <div
+                  v-if="hasAnnotations && !mobileMode && showAnnotationCards"
+                  ref="right-column-ref"
+                  class="right-column"
+                  :class="{ focus: focusMode }"
+                >
+                  <DockableAnnotations aligned />
+                </div>
+              </Dock>
             </div>
-          </Transition>
 
-          <ScrollbarMinimap :file="file" mode="workspace" />
+            <ScrollbarMinimap :file="file" mode="workspace" />
+          </div>
         </div>
+
+        <Transition name="overlay-slide">
+          <div
+            v-if="
+              annotationsEnabled && annotationOverlayOpen && (!showAnnotationCards || focusMode)
+            "
+            ref="overlay-panel-ref"
+            class="annotation-overlay"
+            role="complementary"
+            aria-label="Annotations panel"
+            tabindex="-1"
+          >
+            <Pane :closable="true" @close="annotationOverlayOpen = false">
+              <template #header>
+                <span class="overlay-header-title">
+                  <Icon name="MessageFilled" />
+                  <h3>Marginalia</h3>
+                </span>
+              </template>
+              <DockableAnnotations />
+            </Pane>
+          </div>
+        </Transition>
 
         <button
           v-if="hasAnnotations && !mobileMode && !showAnnotationCards"
@@ -648,7 +648,9 @@
     }
 
     &.right {
-      flex: 3;
+      flex: 1;
+      width: auto;
+      min-width: 0;
       overflow-y: auto;
       overflow-x: hidden;
       border-bottom-left-radius: calc(16px - 12px);
@@ -693,6 +695,51 @@
     height: 100%;
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
+  }
+
+  .preview-frame {
+    flex: 3;
+    width: 50%;
+    min-width: 0;
+    display: flex;
+    contain: layout;
+
+    /* The card's width and left edge, as Canvas lays it out in .inner.right:
+       16px and 2px of padding, Studio's 24px minimap, and the card centred in
+       what is left, at most the Reading width. */
+    --card-w: min(var(--content-max-width), 100% - 42px);
+    --card-left: calc(16px + (100% - 42px - var(--card-w)) / 2);
+    --card-radius: var(--radius-lg);
+  }
+  /* With the editor open and comments shown, the card sits at the left. */
+  .inner.left + .preview-frame:has(.right-column) {
+    --card-left: 16px;
+  }
+
+  /* On a desktop, in RSM's phone layout, its bar is the bottom edge of the rounded card, 16px
+     above the frame's bottom like the card, and a page coloured shadow below
+     it hides the rest of the card, which scrolls on behind the bar. A view
+     opens as a sheet above the bar, inside the card. */
+  @container rsm-page (width < 768px) {
+    .outer:not(.mobile) .preview-frame :deep(.manuscriptwrapper .rail-strip) {
+      left: var(--card-left);
+      right: auto;
+      bottom: 16px;
+      width: var(--card-w);
+      box-sizing: border-box;
+      border: var(--border-extrathin) solid var(--border-primary);
+      border-radius: 0 0 var(--card-radius) var(--card-radius);
+      box-shadow:
+        var(--shadow-soft),
+        0 28px 0 28px var(--surface-page);
+    }
+    .outer:not(.mobile) .preview-frame :deep(.manuscriptwrapper .proof-rail.active.open) {
+      left: calc(var(--card-left) + var(--chunk-sixth));
+      right: auto;
+      bottom: calc(16px + 48px + 3 * var(--chunk-sixth) + var(--border-extrathin));
+      width: calc(var(--card-w) - 2 * var(--chunk-sixth));
+      box-sizing: border-box;
+    }
   }
 
   .inner.right .middle-column {
@@ -772,16 +819,16 @@
   }
 
   /* When editor is open AND annotations visible, push manuscript left for card room */
-  .inner.left + .inner.right .dock.main:has(.right-column) {
+  .inner.left + .preview-frame .dock.main:has(.right-column) {
     margin: 0;
   }
 
-  .inner.left + .inner.right .middle-column:has(.right-column) .dock.top.middle {
+  .inner.left + .preview-frame .middle-column:has(.right-column) .dock.top.middle {
     margin: 0;
   }
 
   /* When editor is open with no annotations, give editor more room */
-  .inner.left:has(+ .inner.right:not(:has(.right-column))) {
+  .inner.left:has(+ .preview-frame:not(:has(.right-column))) {
     max-width: 640px;
   }
 

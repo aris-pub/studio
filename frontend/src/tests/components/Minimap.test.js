@@ -446,7 +446,8 @@ const editorSource = readFileSync(
 describe("Layout regressions — editor/manuscript split", () => {
   it("editor panel uses flex: 2, manuscript uses flex: 3", () => {
     expect(canvasSource).toMatch(/&\.left\s*\{[^}]*flex:\s*2/s);
-    expect(canvasSource).toMatch(/&\.right\s*\{[^}]*flex:\s*3/s);
+    // The preview's frame takes the manuscript's share; .inner.right fills it.
+    expect(canvasSource).toMatch(/\.preview-frame\s*\{[^}]*flex:\s*3/s);
   });
 
   it("no left-column element in Canvas template", () => {

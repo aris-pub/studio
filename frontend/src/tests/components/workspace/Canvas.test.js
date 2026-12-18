@@ -176,6 +176,17 @@ describe("Canvas Layout", () => {
       expect(annotations.exists()).toBe(true);
     });
 
+    it("wraps the scrolling preview in a frame that does not scroll", async () => {
+      // RSM pins its phone bar and sheet to the frame (contain: layout), so
+      // they stay inside the preview instead of spanning Studio's window.
+      wrapper = createWrapper();
+      await wrapper.vm.$nextTick();
+
+      const frame = wrapper.find(".preview-frame");
+      expect(frame.exists()).toBe(true);
+      expect(frame.find(":scope > .inner.right").exists()).toBe(true);
+    });
+
     it("should have proper CSS classes for layout", async () => {
       wrapper = createWrapper();
       await wrapper.vm.$nextTick();

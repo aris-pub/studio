@@ -374,6 +374,15 @@ async def test_render_structured_has_no_theme_toggle(client: AsyncClient):
     assert "theme-toggle" not in result["body"]
 
 
+async def test_render_structured_has_the_sidebar(client: AsyncClient):
+    """Studio's preview shows RSM's sidebar, so the build includes its strip."""
+    response = await client.post(
+        "/render", json={"source": "# Test\n\nHello world", "format": "structured"}
+    )
+    assert response.status_code == 200
+    assert 'class="rail-strip"' in response.json()["body"]
+
+
 async def test_render_structured_logs_on_build_error(client: AsyncClient, caplog):
     """Test that structured render logs exceptions instead of silently swallowing them."""
     import logging
