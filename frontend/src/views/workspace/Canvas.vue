@@ -427,6 +427,13 @@
     return rightMargin >= 192;
   });
 
+  // With the editor closed and no comments, the preview has no card, and RSM's
+  // own layout covers the whole preview. Comments sit right of the card, so
+  // with comments the card stays.
+  const fullPage = computed(
+    () => !mobileMode.value && !(props.showEditor && !focusMode.value) && !hasAnnotations.value
+  );
+
   // Overlay panel for annotations at narrow viewports
   const annotationOverlayOpen = ref(false);
   const annotationCount = computed(() => {
@@ -499,7 +506,11 @@
         <!-- RSM pins its phone bar and sheet to the nearest box with layout
              containment. This frame does not scroll, so they stay at the bottom
              of the preview while .inner.right scrolls under them. -->
-        <div v-if="!mobileMode || !showEditor" class="preview-frame">
+        <div
+          v-if="!mobileMode || !showEditor"
+          class="preview-frame"
+          :class="{ 'full-page': fullPage }"
+        >
           <div ref="inner-right-ref" data-testid="manuscript-container" class="inner right">
             <div ref="middle-column-ref" class="middle-column">
               <Dock class="dock middle top">
@@ -711,6 +722,24 @@
     --card-left: calc(16px + (100% - 42px - var(--card-w)) / 2);
     --card-radius: var(--radius-lg);
   }
+  /* No card: RSM lays the paper out against the whole preview, as on an RSM
+     page, so its strip and panel sit at the left of the preview. */
+  .preview-frame.full-page .inner.right {
+    container: rsm-page / inline-size;
+  }
+  .preview-frame.full-page :deep(.rsm-mount) {
+    container: none;
+  }
+  .preview-frame.full-page .inner.right .dock.main.middle,
+  .preview-frame.full-page .inner.right .middle-column .dock.top.middle {
+    max-width: none;
+  }
+  .preview-frame.full-page :deep(.rsm-manuscript) {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
   /* With the editor open and comments shown, the card sits at the left. */
   .inner.left + .preview-frame:has(.right-column) {
     --card-left: 16px;
@@ -721,7 +750,7 @@
      it hides the rest of the card, which scrolls on behind the bar. A view
      opens as a sheet above the bar, inside the card. */
   @container rsm-page (width < 768px) {
-    .outer:not(.mobile) .preview-frame :deep(.manuscriptwrapper .rail-strip) {
+    .outer:not(.mobile) .preview-frame:not(.full-page) :deep(.manuscriptwrapper .rail-strip) {
       left: var(--card-left);
       right: auto;
       bottom: 16px;
@@ -733,7 +762,9 @@
         var(--shadow-soft),
         0 28px 0 28px var(--surface-page);
     }
-    .outer:not(.mobile) .preview-frame :deep(.manuscriptwrapper .proof-rail.active.open) {
+    .outer:not(.mobile)
+      .preview-frame:not(.full-page)
+      :deep(.manuscriptwrapper .proof-rail.active.open) {
       left: calc(var(--card-left) + var(--chunk-sixth));
       right: auto;
       bottom: calc(16px + 48px + 3 * var(--chunk-sixth) + var(--border-extrathin));
