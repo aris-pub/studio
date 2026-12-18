@@ -118,13 +118,25 @@
   const api = inject("api");
 
   // Head injection composable
-  const { processStructuredContent } = useHeadInjection(api);
+  const { injectHeadContent, processStructuredContent } = useHeadInjection(api);
+
+  // The paper is mounted only after this view has loaded the HTML that the
+  // preview shows. A file from the file list already has an HTML (rendered with
+  // no sidebar, for the home minimap), and RSM's full setup runs only for the
+  // first HTML that a ManuscriptWrapper is given. When the list's HTML was
+  // mounted first, the HTML loaded here was shown with an open author block
+  // and sidebar buttons that did nothing.
+  const loadedFileId = ref(null);
+  const contentLoaded = computed(() => !!file.value?.id && loadedFileId.value === file.value.id);
 
   watchEffect((onCleanup) => {
     if (!file.value || !file.value.id) return;
 
     // Skip if we already have HTML and structured content has been processed
-    if (file.value.html && file.value._structuredProcessed) return;
+    if (file.value.html && file.value._structuredProcessed) {
+      loadedFileId.value = file.value.id;
+      return;
+    }
 
     let cancelled = false;
     const fetchContent = async () => {
@@ -136,14 +148,22 @@
 
           // Check if we got a structured response
           if (data && typeof data === "object" && data.body) {
-            // Process structured response
+            // RSM's prepaint.js is one of the head scripts and sets
+            // html.rsm-loading, which hides the paper until RSM's setup is
+            // done. It has to run before the paper is mounted, as on an RSM
+            // page. When it ran later, a paper that was already shown was
+            // hidden again for 3 seconds.
+            await injectHeadContent(data.head);
+            if (cancelled || !file.value) return;
             file.value.html = data.body;
-            await processStructuredContent(data, manuscriptRef);
             file.value._structuredProcessed = true;
+            loadedFileId.value = file.value.id;
+            await processStructuredContent(data, manuscriptRef);
           } else {
             // Fallback to plain HTML response
             file.value.html = data;
             file.value._structuredProcessed = false;
+            loadedFileId.value = file.value.id;
           }
         }
       } catch (error) {
@@ -155,10 +175,13 @@
             if (!cancelled && file.value) {
               file.value.html = fallbackResponse.data;
               file.value._structuredProcessed = false;
+              loadedFileId.value = file.value.id;
             }
           } catch (fallbackError) {
             if (!cancelled) {
               console.error("Error fetching HTML:", fallbackError);
+              // Nothing newer arrived: show the HTML that the file already has.
+              if (file.value) loadedFileId.value = file.value.id;
             }
           }
         }
@@ -532,7 +555,7 @@
               </Dock>
               <Dock ref="main-dock-ref" class="dock middle main">
                 <ManuscriptWrapper
-                  v-if="file.html && (!mobileMode || (mobileMode && !showEditor))"
+                  v-if="file.html && contentLoaded && (!mobileMode || (mobileMode && !showEditor))"
                   ref="manuscript-ref"
                   data-testid="manuscript-viewer"
                   :class="{ 'title-visible': isMainTitleVisible }"
@@ -541,7 +564,7 @@
                   :show-footer="true"
                 />
                 <ManuscriptPresence
-                  v-if="file.html && (!mobileMode || (mobileMode && !showEditor))"
+                  v-if="file.html && contentLoaded && (!mobileMode || (mobileMode && !showEditor))"
                 />
                 <div
                   v-if="hasAnnotations && !mobileMode && showAnnotationCards"
