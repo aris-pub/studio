@@ -29,6 +29,12 @@ export function useHeadInjection(api = null) {
       links.forEach((link) => {
         let href = link.getAttribute("href");
         if (href && !loadedResources.has(href)) {
+          // The path is stored as written in the head, before the rewrite
+          // below, because it is looked up in that form above. Stored after the
+          // rewrite, it never matched, and the same head injected twice added
+          // the file twice.
+          loadedResources.add(href);
+
           // Convert relative paths to use API base URL
           if (href.startsWith("/static/") && apiBaseUrl) {
             href = apiBaseUrl + href;
@@ -38,7 +44,6 @@ export function useHeadInjection(api = null) {
           newLink.rel = "stylesheet";
           newLink.href = href;
           document.head.appendChild(newLink);
-          loadedResources.add(href);
         }
       });
 
@@ -61,6 +66,8 @@ export function useHeadInjection(api = null) {
             loadedResources.add(src);
             return;
           }
+          // Stored before the rewrite below, for the same reason as the links.
+          loadedResources.add(src);
 
           // RSM writes its scripts as static/x.js, relative to its own page. The
           // backend serves them under /static.
@@ -87,7 +94,6 @@ export function useHeadInjection(api = null) {
           });
 
           scriptPromises.push(scriptPromise);
-          loadedResources.add(src);
         }
       });
 

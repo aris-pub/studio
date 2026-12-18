@@ -186,6 +186,19 @@ describe("useHeadInjection", () => {
       expect(script.hasAttribute("data-loading")).toBe(true);
     });
 
+    it("loads a static/ script and a /static/ stylesheet once when injected twice", () => {
+      const { injectHeadContent } = useHeadInjection({ defaults: { baseURL: "https://api.test" } });
+      const head =
+        '<link rel="stylesheet" href="/static/once.css"><script src="static/once.js"></script>';
+
+      injectHeadContent(head);
+      injectHeadContent(head);
+
+      const count = (selector) => document.head.querySelectorAll(selector).length;
+      expect(count('script[src="https://api.test/static/once.js"]')).toBe(1);
+      expect(count('link[href="https://api.test/static/once.css"]')).toBe(1);
+    });
+
     it("should skip jQuery and Tooltipster scripts", async () => {
       const { injectHeadContent } = useHeadInjection();
       const initialScriptCount = document.head.querySelectorAll("script").length;
