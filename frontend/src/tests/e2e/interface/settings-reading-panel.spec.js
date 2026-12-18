@@ -10,7 +10,7 @@ import { FileHelpers } from "../utils/file-helpers.js";
 
 const SETTINGS = '[data-testid="workspace-sidebar"] .sb-item:has-text("settings") button';
 const tile = (control, value) =>
-  `.reading-row[data-control="${control}"] .reading-opt[data-value="${value}"]`;
+  `.reading-host .reading-row[data-control="${control}"] .reading-opt[data-value="${value}"]`;
 
 const text = (page, prop) =>
   page.evaluate((p) => {
@@ -29,12 +29,12 @@ test.describe("Settings drawer: RSM's Reading panel @auth", () => {
     await new FileHelpers(page).createNewFile();
     await page.waitForSelector('[data-testid="manuscript-viewer"] .manuscript p');
     await page.click(SETTINGS);
-    await page.waitForSelector(".rail-reading .reading-row");
+    await page.waitForSelector(".reading-host .rail-reading .reading-row");
   });
 
   test("the drawer has the sidebar's rows and nothing else", async ({ page }) => {
     const rows = await page
-      .locator(".rail-reading .reading-row")
+      .locator(".reading-host .rail-reading .reading-row")
       .evaluateAll((els) => els.map((e) => e.dataset.control));
     expect(rows).toEqual(["typeface", "size", "leading", "measure", "theme", "minimap"]);
     await expect(page.getByText("Background")).toHaveCount(0);
@@ -139,5 +139,13 @@ test.describe("Settings drawer: RSM's Reading panel @auth", () => {
     expect(await text(page, "fontFamily")).toContain("Source Serif 4");
     await page.click(SETTINGS);
     await expect(page.locator(tile("leading", "tight"))).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("a choice in the drawer shows in the preview's own Reading view", async ({ page }) => {
+    // The preview carries RSM's sidebar, which has its own Reading view. Both
+    // panels set the same choices, so both show the same tile as pressed.
+    await page.click(tile("leading", "tight"));
+    const inPreview = `[data-testid="manuscript-viewer"] .rail-reading .reading-row[data-control="leading"] .reading-opt[data-value="tight"]`;
+    await expect(page.locator(inPreview)).toHaveAttribute("aria-pressed", "true");
   });
 });
