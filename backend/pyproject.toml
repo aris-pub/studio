@@ -30,7 +30,7 @@ dependencies = [
     # Same range as rsm-lang. The prod Docker build does `rm -f uv.lock && uv sync`,
     # so the range must live here, not only in the lockfile.
     "tree-sitter>=0.26,<0.27",
-    "sentry-sdk[fastapi]>=2.0.0,<3",
+    "sentry-sdk>=3.1",
     "slowapi>=0.1.10",
 ]
 
