@@ -52,7 +52,7 @@ async def render(request: Request, data: RenderObject):
             # to_thread: rsm.build is CPU-bound; inline it would block the event
             # loop (the whole uvicorn worker) for the length of the compile.
             structured_content = await asyncio.to_thread(
-                rsm.build, data.source, handrails=True, structured=True
+                rsm.build, data.source, handrails=True, sidebar=True, structured=True
             )
             if not isinstance(structured_content, dict):
                 # Fallback if structured format fails

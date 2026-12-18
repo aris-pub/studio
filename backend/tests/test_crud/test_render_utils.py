@@ -75,7 +75,7 @@ def test_render_structured_returns_dict(monkeypatch):
     monkeypatch.setattr(
         rsm,
         "build",
-        lambda src, handrails=True, structured=True, theme_toggle=False: {
+        lambda src, **kwargs: {
             "head": "H",
             "body": "B",
             "init_script": "S",
@@ -85,13 +85,21 @@ def test_render_structured_returns_dict(monkeypatch):
     assert result == {"head": "H", "body": "B", "init_script": "S"}
 
 
+def test_render_structured_has_the_sidebar():
+    """Studio's preview shows RSM's sidebar, so the build includes its strip."""
+    from aris.crud.render import render_structured
+
+    result = asyncio.run(render_structured("# T\n\nText.\n"))
+    assert 'class="rail-strip"' in result["body"]
+
+
 def test_render_structured_wraps_non_dict(monkeypatch):
     from aris.crud.render import render_structured
 
     monkeypatch.setattr(
         rsm,
         "build",
-        lambda src, handrails=True, structured=True, theme_toggle=False: "<p>x</p>",
+        lambda src, **kwargs: "<p>x</p>",
     )
     result = asyncio.run(render_structured("src"))
     assert result == {"head": "", "body": "<p>x</p>", "init_script": ""}

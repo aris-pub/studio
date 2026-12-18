@@ -63,13 +63,13 @@ describe("Canvas.vue — manuscript centering and annotation layout", () => {
 
   it("manuscript left-aligns when editor open AND annotations present", () => {
     expect(canvasSource).toMatch(
-      /\.inner\.left\s*\+\s*\.inner\.right\s+\.dock\.main:has\(\.right-column\)\s*\{[^}]*margin:\s*0[^}]*\}/s
+      /\.inner\.left\s*\+\s*\.preview-frame\s+\.dock\.main:has\(\.right-column\)\s*\{[^}]*margin:\s*0[^}]*\}/s
     );
   });
 
   it("editor gets wider max-width when no annotations present", () => {
     expect(canvasSource).toMatch(
-      /\.inner\.left:has\(\+\s*\.inner\.right:not\(:has\(\.right-column\)\)\)\s*\{[^}]*max-width:\s*640px/s
+      /\.inner\.left:has\(\+\s*\.preview-frame:not\(:has\(\.right-column\)\)\)\s*\{[^}]*max-width:\s*640px/s
     );
   });
 
