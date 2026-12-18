@@ -716,12 +716,12 @@
     --card-left: 16px;
   }
 
-  /* RSM's phone layout: its bar is the bottom edge of the rounded card, 16px
+  /* On a desktop, in RSM's phone layout, its bar is the bottom edge of the rounded card, 16px
      above the frame's bottom like the card, and a page coloured shadow below
      it hides the rest of the card, which scrolls on behind the bar. A view
      opens as a sheet above the bar, inside the card. */
   @container rsm-page (width < 768px) {
-    .preview-frame :deep(.manuscriptwrapper .rail-strip) {
+    .outer:not(.mobile) .preview-frame :deep(.manuscriptwrapper .rail-strip) {
       left: var(--card-left);
       right: auto;
       bottom: 16px;
@@ -733,7 +733,7 @@
         var(--shadow-soft),
         0 28px 0 28px var(--surface-page);
     }
-    .preview-frame :deep(.manuscriptwrapper .proof-rail.active.open) {
+    .outer:not(.mobile) .preview-frame :deep(.manuscriptwrapper .proof-rail.active.open) {
       left: calc(var(--card-left) + var(--chunk-sixth));
       right: auto;
       bottom: calc(16px + 48px + 3 * var(--chunk-sixth) + var(--border-extrathin));

@@ -68,3 +68,22 @@ test.describe("RSM's bar inside the preview card @auth", () => {
     expect(sheet.right).toBeLessThanOrEqual(card.right);
   });
 });
+
+test.describe("RSM's bar on a phone @auth", () => {
+  test("the bar spans the preview, right above Studio's bar", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await new AuthHelpers(page).fastAuth();
+    await new FileHelpers(page).createNewFile();
+    await page.setViewportSize({ width: 412, height: 915 });
+    await page.reload();
+    await page.waitForSelector('[data-testid="manuscript-viewer"] .manuscript p');
+    await page.waitForSelector(".sb-wrapper.mobile");
+    await page.waitForFunction(() => document.documentElement.classList.contains("rail-phone"));
+    const frame = await box(page, ".preview-frame");
+    const bar = await box(page, ".rail-strip");
+    const studioBar = await box(page, ".sb-wrapper.mobile");
+    expect(Math.abs(bar.left - frame.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bar.right - frame.right)).toBeLessThanOrEqual(1);
+    expect(bar.bottom).toBeLessThanOrEqual(studioBar.top + 1);
+  });
+});
