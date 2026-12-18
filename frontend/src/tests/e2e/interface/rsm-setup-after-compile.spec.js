@@ -50,17 +50,21 @@ test.describe("RSM's setup after a compile @auth @desktop-only", () => {
     await expect(page.locator(`${viewer} .proof-rail`)).toHaveClass(/active/);
     await expect(page.locator(`${viewer} .author-block`)).toHaveAttribute("data-authors", "closed");
     await expect(page.locator(`${viewer} .author-details`)).toBeHidden();
-    // One click opens the panel: a second listener left from an earlier HTML
-    // would close it again.
-    await page.click(`${viewer} .rail-strip-btn[data-view="contents"]`);
+    // With the editor open the preview has RSM's phone layout. One click opens
+    // a view: a second listener left from an earlier HTML would close it again.
+    await page.click(`${viewer} .rail-strip-btn[data-view="reading"]`);
     await expect(page.locator(`${viewer} .proof-rail.open`)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(`${viewer} .proof-rail.open`)).toHaveCount(0);
-    // A fold button folds its block once.
-    const step = page.locator(`${viewer} #st-one`);
-    await step.hover();
-    await step.locator(":scope > .hr-collapse-zone .hr-collapse").click();
-    await expect(step).toHaveClass(/hr-collapsed/);
+    // One click on a fold button folds or opens its block. RSM keeps the folds,
+    // so the proof can start folded.
+    const proof = page.locator(`${viewer} #prf-one`);
+    const folded = /\bhr-collapsed\b/;
+    const wasFolded = folded.test(await proof.getAttribute("class"));
+    await proof.hover();
+    await proof.locator(":scope > .hr-collapse-zone > button.hr-collapse").click();
+    if (wasFolded) await expect(proof).not.toHaveClass(folded);
+    else await expect(proof).toHaveClass(folded);
   };
 
   const compile = async (page, text) => {

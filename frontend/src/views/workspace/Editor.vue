@@ -26,6 +26,9 @@
 
   const doCompile = async () => {
     isCompiling.value = true;
+    // Counted from the start, so that edits made while a compile runs wait
+    // for the debounce instead of starting more compiles.
+    lastCompileTime = Date.now();
     try {
       let source = "";
       if (ytext.value) {
@@ -36,7 +39,6 @@
         file_id: file.value.id,
       });
       await showVersion(response.data);
-      lastCompileTime = Date.now();
     } finally {
       isCompiling.value = false;
     }

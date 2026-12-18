@@ -279,4 +279,4 @@ class TestRenderPrivate:
             headers=attacker_headers,
         )
         assert allowed.status_code == 200
-        assert "Secret Asset" in allowed.json()
+        assert "Secret Asset" in allowed.json()["body"]
