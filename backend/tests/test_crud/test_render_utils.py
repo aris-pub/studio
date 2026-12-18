@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 
 import rsm
 
-from aris.crud.render import render, render_with_assets
+from aris.crud.render import render, render_structured
 from aris.services.asset_resolver import FileAssetResolver
 
 
@@ -47,26 +47,34 @@ def test_render_runs_off_the_event_loop_thread(monkeypatch):
     )
 
 
-def test_render_with_assets_runs_off_the_event_loop_thread(monkeypatch):
+def test_render_structured_runs_off_the_event_loop_thread(monkeypatch):
     calling_thread = threading.current_thread()
     seen = {}
 
-    def spy(src, handrails=True, source_offsets=True, copy_source=False, asset_resolver=None):
+    def spy(src, **kwargs):
         seen["off_loop"] = threading.current_thread() is not calling_thread
-        return "<p>OK</p>"
+        return {"head": "", "body": "<p>OK</p>", "init_script": ""}
 
-    monkeypatch.setattr(rsm, "render", spy)
-    # Skip the DB: render_with_assets only awaits create_for_file for the resolver.
+    monkeypatch.setattr(rsm, "build", spy)
+    # Skip the DB: render_structured only awaits create_for_file for the resolver.
     monkeypatch.setattr(
         FileAssetResolver,
         "create_for_file",
         AsyncMock(return_value=FileAssetResolver({}, file_id=1)),
     )
-    result = asyncio.run(render_with_assets("src", file_id=1, db=None, user_id=1))
-    assert result == "<p>OK</p>"
+    result = asyncio.run(render_structured("src", file_id=1, db=object()))
+    assert result["body"] == "<p>OK</p>"
     assert seen.get("off_loop") is True, (
-        "rsm.render (render_with_assets) ran on the event-loop thread; wrap it in asyncio.to_thread"
+        "rsm.build (render_structured) ran on the event-loop thread; wrap it in asyncio.to_thread"
     )
+
+
+def test_render_structured_has_the_offsets_and_not_the_source_copy():
+    """Annotations need the source offsets. The hidden copy of the source would
+    only put the source text in the page a second time."""
+    result = asyncio.run(render_structured("# T\n\nText.\n"))
+    assert "data-source-start=" in result["body"]
+    assert '<div class="rsm-source hide">' not in result["body"]
 
 
 def test_render_structured_returns_dict(monkeypatch):

@@ -40,8 +40,6 @@
   const api = inject("api");
 
   const onload = ref(null);
-  const onrender = ref(null);
-  const onloadCalled = ref(false);
   let lastHtmlString = null;
   let executeRenderInProgress = false;
   let staticPath = null;
@@ -54,7 +52,6 @@
       await tooltipsterReady;
       const module = await import(/* @vite-ignore */ `${base}/static/onload.js`);
       onload.value = module.onload;
-      onrender.value = module.onrender;
     } catch (error) {
       console.error(error);
     }
@@ -81,16 +78,9 @@
         return;
       }
 
-      // Inject compiled HTML as raw DOM
+      // Every version of the paper is set up by RSM as on a fresh page.
       mountPoint.innerHTML = props.htmlString;
-
-      if (!onloadCalled.value) {
-        window.__rsmInitialized = false;
-        await onload.value(mountPoint, { keys: props.keys, path: staticPath });
-        onloadCalled.value = true;
-      } else if (onrender.value) {
-        await onrender.value(mountPoint);
-      }
+      await onload.value(mountPoint, { keys: props.keys, path: staticPath });
 
       mountPoint.querySelectorAll("mjx-container[tabindex]").forEach((el) => {
         el.removeAttribute("tabindex");

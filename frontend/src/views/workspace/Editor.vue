@@ -15,6 +15,7 @@
   const tabIndex = ref(0);
 
   const api = inject("api");
+  const showVersion = inject("showVersion");
   const mobileMode = inject("mobileMode");
   const ytext = inject("ytext", shallowRef(null));
 
@@ -34,7 +35,7 @@
         source,
         file_id: file.value.id,
       });
-      file.value.html = response.data;
+      await showVersion(response.data);
       lastCompileTime = Date.now();
     } finally {
       isCompiling.value = false;

@@ -34,7 +34,29 @@ class TestRenderPrivate:
         )
 
         assert response.status_code == 200
-        assert "test content" in response.json()
+        assert "test content" in response.json()["body"]
+
+    async def test_render_private_returns_the_preview_with_the_sidebar(
+        self, client: AsyncClient, authenticated_user, db_session
+    ):
+        """The editor's preview is rendered like the paper's own preview: with
+        RSM's sidebar, with the source offsets that annotations need, and
+        without the hidden copy of the source."""
+        headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
+        file = await create_file(
+            source="test ", owner_id=authenticated_user['user_id'], db=db_session
+        )
+        response = await client.post(
+            "/render/private",
+            json={"source": "# Title\n\nSome text.\n", "file_id": file.id},
+            headers=headers,
+        )
+        assert response.status_code == 200
+        preview = response.json()
+        assert set(preview) == {"head", "body", "init_script"}
+        assert "proof-rail" in preview["body"]
+        assert "data-source-start=" in preview["body"]
+        assert '<div class="rsm-source hide">' not in preview["body"]
 
     async def test_render_private_with_assets(self, client: AsyncClient, authenticated_user, db_session):
         """Test private render with assets available."""
@@ -70,8 +92,7 @@ class TestRenderPrivate:
         )
 
         assert response.status_code == 200
-        html_result = response.json()
-        assert "Test Figure Content" in html_result
+        assert "Test Figure Content" in response.json()["body"]
 
     async def test_render_private_missing_file_id(self, client: AsyncClient, authenticated_user):
         """Test private render endpoint requires file_id."""
@@ -128,8 +149,7 @@ class TestRenderPrivate:
             headers=headers
         )
         assert private_response.status_code == 200
-        private_html = private_response.json()
-        assert "Private Asset" in private_html
+        assert "Private Asset" in private_response.json()["body"]
 
     async def test_render_private_does_not_write_source(
         self, client: AsyncClient, authenticated_user, db_session
