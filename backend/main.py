@@ -55,26 +55,11 @@ collab_logger = get_logger("aris.collaboration")
 _sentry_dsn = os.getenv("SENTRY_DSN")
 if _sentry_dsn:
     import sentry_sdk
-    from sentry_sdk.integrations.asyncio import AsyncioIntegration
-    from sentry_sdk.integrations.fastapi import FastApiIntegration
-    from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 
-    from aris.sentry_config import before_send
+    from aris.sentry_config import sentry_options
 
     _env = os.getenv("ENV", "LOCAL")
-    _is_prod = _env in ("PROD", "STAGING")
-    sentry_sdk.init(
-        dsn=_sentry_dsn,
-        integrations=[FastApiIntegration(), SqlalchemyIntegration(), AsyncioIntegration()],
-        traces_sample_rate=0.05 if _is_prod else 1.0,
-        profiles_sample_rate=0.05 if _is_prod else 1.0,
-        environment=_env,
-        release=os.getenv("GIT_COMMIT", "dev"),
-        attach_stacktrace=True,
-        send_default_pii=False,  # GDPR: no user emails/IPs in errors
-        max_breadcrumbs=50,
-        before_send=before_send,
-    )
+    sentry_sdk.init(**sentry_options(_sentry_dsn, _env, os.getenv("GIT_COMMIT", "dev")))
     logger.info(f"Sentry initialized (environment={_env})")
 
 
@@ -149,7 +134,10 @@ app = FastAPI(
         # {"name": "render", "description": "Convert RSM markup to rendered HTML output"},  # DISABLED FOR NOW
         {"name": "signup", "description": "Early access signup and waitlist management"},
         {"name": "lsp", "description": "Language Server Protocol integration for RSM editing"},
-        {"name": "public", "description": "Endpoints reachable without a session: signed asset URLs and email verification"},
+        {
+            "name": "public",
+            "description": "Endpoints reachable without a session: signed asset URLs and email verification",
+        },
         {"name": "health", "description": "System health and status monitoring"},
     ],
 )
@@ -212,7 +200,7 @@ async def debug_user_state(db: AsyncSession = Depends(get_db)):
 
         user_result = await db.execute(
             text("SELECT id, email, name, created_at FROM users WHERE email = :email"),
-            {"email": test_user_email}
+            {"email": test_user_email},
         )
         user_row = user_result.first()
 
@@ -222,26 +210,39 @@ async def debug_user_state(db: AsyncSession = Depends(get_db)):
                 "message": f"Test user {test_user_email} not found in database",
                 "user": None,
                 "files": [],
-                "tags": []
+                "tags": [],
             }
 
         user_id = user_row.id
 
         # Get user files
         files_result = await db.execute(
-            text("SELECT id, title, status, created_at FROM files WHERE owner_id = :user_id ORDER BY created_at DESC"),
-            {"user_id": user_id}
+            text(
+                "SELECT id, title, status, created_at FROM files WHERE owner_id = :user_id ORDER BY created_at DESC"
+            ),
+            {"user_id": user_id},
         )
-        files = [{"id": row.id, "title": row.title, "status": row.status, "created_at": str(row.created_at)}
-                for row in files_result.fetchall()]
+        files = [
+            {
+                "id": row.id,
+                "title": row.title,
+                "status": row.status,
+                "created_at": str(row.created_at),
+            }
+            for row in files_result.fetchall()
+        ]
 
         # Get user tags
         tags_result = await db.execute(
-            text("SELECT id, name, color, created_at FROM tags WHERE user_id = :user_id ORDER BY created_at DESC"),
-            {"user_id": user_id}
+            text(
+                "SELECT id, name, color, created_at FROM tags WHERE user_id = :user_id ORDER BY created_at DESC"
+            ),
+            {"user_id": user_id},
         )
-        tags = [{"id": row.id, "name": row.name, "color": row.color, "created_at": str(row.created_at)}
-               for row in tags_result.fetchall()]
+        tags = [
+            {"id": row.id, "name": row.name, "color": row.color, "created_at": str(row.created_at)}
+            for row in tags_result.fetchall()
+        ]
 
         return {
             "status": "success",
@@ -249,7 +250,7 @@ async def debug_user_state(db: AsyncSession = Depends(get_db)):
                 "id": user_id,
                 "email": user_row.email,
                 "name": user_row.name,
-                "created_at": str(user_row.created_at)
+                "created_at": str(user_row.created_at),
             },
             "files": files,
             "files_count": len(files),
@@ -259,8 +260,8 @@ async def debug_user_state(db: AsyncSession = Depends(get_db)):
                 "files_expected": 2,
                 "tags_expected": 2,
                 "files_match": len(files) == 2,
-                "tags_match": len(tags) == 2
-            }
+                "tags_match": len(tags) == 2,
+            },
         }
 
     except Exception as e:
@@ -270,7 +271,7 @@ async def debug_user_state(db: AsyncSession = Depends(get_db)):
             "message": f"Database error: {str(e)}",
             "user": None,
             "files": [],
-            "tags": []
+            "tags": [],
         }
 
 
@@ -289,7 +290,7 @@ async def reload_rsm():
 
     try:
         # Get all RSM-related modules that are currently imported
-        rsm_modules = [name for name in sys.modules.keys() if name.startswith('rsm')]
+        rsm_modules = [name for name in sys.modules.keys() if name.startswith("rsm")]
 
         # Reload each RSM module
         reloaded_modules = []
@@ -304,15 +305,12 @@ async def reload_rsm():
             "status": "success",
             "message": "RSM modules reloaded successfully",
             "reloaded_modules": reloaded_modules,
-            "module_count": len(reloaded_modules)
+            "module_count": len(reloaded_modules),
         }
 
     except Exception as e:
         logger.error(f"RSM module reload failed: {e}")
-        return {
-            "status": "error",
-            "message": f"Failed to reload RSM modules: {str(e)}"
-        }
+        return {"status": "error", "message": f"Failed to reload RSM modules: {str(e)}"}
 
 
 origins = [
@@ -322,33 +320,41 @@ origins = [
 ]
 
 # Add local development origins only if environment variables are set
-if os.getenv('FRONTEND_PORT'):
-    origins.extend([
-        f"http://localhost:{os.getenv('FRONTEND_PORT')}",  # local Vue app (Vite dev server)
-        f"http://127.0.0.1:{os.getenv('FRONTEND_PORT')}",  # 127.0.0.1 variant
-        f"http://localhost:{int(os.getenv('FRONTEND_PORT', '5173')) + 1}",  # alternate port
-        f"http://127.0.0.1:{int(os.getenv('FRONTEND_PORT', '5173')) + 1}",  # 127.0.0.1 variant
-        f"http://localhost:{int(os.getenv('FRONTEND_PORT', '5173')) + 2}",  # third instance
-        f"http://127.0.0.1:{int(os.getenv('FRONTEND_PORT', '5173')) + 2}",  # 127.0.0.1 variant
-    ])
+if os.getenv("FRONTEND_PORT"):
+    origins.extend(
+        [
+            f"http://localhost:{os.getenv('FRONTEND_PORT')}",  # local Vue app (Vite dev server)
+            f"http://127.0.0.1:{os.getenv('FRONTEND_PORT')}",  # 127.0.0.1 variant
+            f"http://localhost:{int(os.getenv('FRONTEND_PORT', '5173')) + 1}",  # alternate port
+            f"http://127.0.0.1:{int(os.getenv('FRONTEND_PORT', '5173')) + 1}",  # 127.0.0.1 variant
+            f"http://localhost:{int(os.getenv('FRONTEND_PORT', '5173')) + 2}",  # third instance
+            f"http://127.0.0.1:{int(os.getenv('FRONTEND_PORT', '5173')) + 2}",  # 127.0.0.1 variant
+        ]
+    )
 
-if os.getenv('FRONTEND_TEST_PORT'):
-    origins.extend([
-        f"http://localhost:{os.getenv('FRONTEND_TEST_PORT')}",  # E2E test frontend
-        f"http://127.0.0.1:{os.getenv('FRONTEND_TEST_PORT')}",  # 127.0.0.1 variant
-    ])
+if os.getenv("FRONTEND_TEST_PORT"):
+    origins.extend(
+        [
+            f"http://localhost:{os.getenv('FRONTEND_TEST_PORT')}",  # E2E test frontend
+            f"http://127.0.0.1:{os.getenv('FRONTEND_TEST_PORT')}",  # 127.0.0.1 variant
+        ]
+    )
 
-if os.getenv('SITE_PORT'):
-    origins.extend([
-        f"http://localhost:{os.getenv('SITE_PORT')}",  # local Nuxt app
-        f"http://127.0.0.1:{os.getenv('SITE_PORT')}",  # 127.0.0.1 variant
-    ])
+if os.getenv("SITE_PORT"):
+    origins.extend(
+        [
+            f"http://localhost:{os.getenv('SITE_PORT')}",  # local Nuxt app
+            f"http://127.0.0.1:{os.getenv('SITE_PORT')}",  # 127.0.0.1 variant
+        ]
+    )
 
-if os.getenv('STORYBOOK_PORT'):
-    origins.extend([
-        f"http://localhost:{os.getenv('STORYBOOK_PORT')}",  # local Storybook
-        f"http://127.0.0.1:{os.getenv('STORYBOOK_PORT')}",  # 127.0.0.1 variant
-    ])
+if os.getenv("STORYBOOK_PORT"):
+    origins.extend(
+        [
+            f"http://localhost:{os.getenv('STORYBOOK_PORT')}",  # local Storybook
+            f"http://127.0.0.1:{os.getenv('STORYBOOK_PORT')}",  # 127.0.0.1 variant
+        ]
+    )
 
 
 app.add_middleware(
@@ -458,7 +464,7 @@ async def _run_checkpoint_gc():
     from aris.crud.versions import delete_auto_checkpoints_older_than
     from aris.deps import ArisSession
 
-    GC_INTERVAL_SECS = 24 * 60 * 60      # run daily
+    GC_INTERVAL_SECS = 24 * 60 * 60  # run daily
     RETENTION_DAYS = 7
 
     try:
@@ -492,6 +498,7 @@ async def add_no_cache_headers(request, call_next):
 def find_rsm_static_dir():
     """Find RSM static directory, works with both PyPI and editable installs."""
     import rsm
+
     rsm_module_path = Path(rsm.__file__).parent
     static_dir = rsm_module_path / "static"
     if static_dir.exists():
@@ -504,16 +511,19 @@ def find_rsm_static_dir():
 
     raise RuntimeError(f"RSM static directory not found. Tried: {static_dir}, {fallback_dir}")
 
+
 app.mount(
     "/static",
     StaticFiles(directory=find_rsm_static_dir()),
     name="static",
 )
 
+
 # Mount braiid CSS directory
 def find_braiid_dir():
     """Find braiid directory in RSM package."""
     import rsm
+
     rsm_module_path = Path(rsm.__file__).parent.parent
     braiid_dir = rsm_module_path / "braiid"
     if braiid_dir.exists():
@@ -545,8 +555,10 @@ app.mount(
 # Mount styles (only if directory exists)
 styles_paths = [
     "../styles",  # When running from backend/ directory
-    "styles",     # When running from project root
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "styles")  # Absolute path fallback
+    "styles",  # When running from project root
+    os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "styles"
+    ),  # Absolute path fallback
 ]
 
 styles_dir = None
@@ -556,11 +568,7 @@ for path in styles_paths:
         break
 
 if styles_dir:
-    app.mount(
-        "/styles",
-        StaticFiles(directory=styles_dir),
-        name="styles"
-    )
+    app.mount("/styles", StaticFiles(directory=styles_dir), name="styles")
     logger.info(f"Styles mounted successfully at /styles from {styles_dir}")
 else:
     logger.info(f"Styles directory not found. Tried paths: {styles_paths}")
