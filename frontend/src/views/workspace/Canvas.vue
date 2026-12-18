@@ -773,6 +773,20 @@
     }
   }
 
+  /* On Studio's phone layout, RSM's views are in Studio's "more" list, so the
+     screen has one bar. A view opens as a sheet above Studio's bar, with the
+     same insets as Studio's own sheets. */
+  .outer.mobile .preview-frame :deep(.manuscriptwrapper .rail-strip) {
+    display: none;
+  }
+  @container rsm-page (width < 768px) {
+    .outer.mobile .preview-frame :deep(.manuscriptwrapper .proof-rail.active.open) {
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+    }
+  }
+
   .inner.right .middle-column {
     flex: 1;
     min-width: 0;

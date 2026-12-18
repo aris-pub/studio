@@ -354,7 +354,8 @@
       font-size: 17px;
     }
 
-    & .item .tabler-icon {
+    & .item .tabler-icon,
+    & .item .cmi-svg svg {
       width: 24px;
       height: 24px;
     }

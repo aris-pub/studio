@@ -2,7 +2,9 @@
   import { inject } from "vue";
 
   const props = defineProps({
-    icon: { type: String, required: true },
+    icon: { type: String, default: "" },
+    // An SVG to show instead of a named icon, such as an icon from RSM's own bar.
+    iconHtml: { type: String, default: "" },
     caption: { type: String, required: true },
     iconClass: { type: String, default: "" },
     shortcut: { type: String, default: "" },
@@ -20,7 +22,9 @@
     tabindex="-1"
     @click.stop="closeMenu"
   >
-    <Icon :name="icon" class="cmi-icon" :class="iconClass" />
+    <!-- eslint-disable-next-line vue/no-v-html -- the SVG comes from RSM's render of the paper -->
+    <span v-if="iconHtml" class="cmi-icon cmi-svg" :class="iconClass" v-html="iconHtml" />
+    <Icon v-else :name="icon" class="cmi-icon" :class="iconClass" />
     <span class="cmi-caption">{{ caption }}</span>
     <span v-if="shortcut" class="cmi-shortcut">{{ shortcut }}</span>
   </button>
@@ -49,6 +53,14 @@
     &:focus-visible {
       background-color: var(--surface-hover);
       outline: none;
+    }
+  }
+
+  .cmi-svg {
+    display: inline-flex;
+    & :deep(svg) {
+      width: 1.25em;
+      height: 1.25em;
     }
   }
 
