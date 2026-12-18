@@ -14,7 +14,6 @@
   } from "vue";
   import { useHighlightRenderer } from "@/composables/useHighlightRenderer.js";
   import { annotationsEnabled } from "@/config/features.js";
-  import "tooltipster/dist/css/tooltipster.bundle.min.css";
   import tooltipsterUrl from "tooltipster/dist/js/tooltipster.bundle.min.js?url";
 
   async function initializeTooltipster() {
@@ -185,6 +184,11 @@
 </style>
 
 <style>
+  /* braiid.css styles the tooltip inside its base layer, and unlayered CSS beats
+     every layer. In the vendor layer, as on an RSM page, tooltipster's default
+     dark box loses to braiid.css. */
+  @import "tooltipster/dist/css/tooltipster.bundle.min.css" layer(vendor);
+
   /* Sync navigation highlight — applied temporarily when jumping between panes */
   .aris-synctarget-highlight {
     outline: 2px solid var(--orange-300);
