@@ -20,6 +20,7 @@
   import { registerAsFallback } from "@/composables/useKeyboardShortcuts.js";
   import { useHeadInjection } from "@/composables/useHeadInjection.js";
   import { useSourcePreviewNav } from "@/composables/useSourcePreviewNav.js";
+  import { useScrollHistory } from "@/composables/useScrollHistory.js";
   import { annotationsEnabled } from "@/config/features.js";
   import { IconMessageFilled } from "@/components/base/iconRegistry.js";
   import useClosable from "@/composables/useClosable.js";
@@ -102,6 +103,10 @@
     columnSizes.inner.height = innerH.value;
   });
   provide("columnSizes", columnSizes);
+
+  // RSM's Back pill calls history.back(), and a browser restores only the scroll
+  // position of the window on Back, not the position of this element.
+  useScrollHistory(innerRef);
 
   const { y: yScroll } = useScroll(innerRef);
   const yScrollPercent = computed(
