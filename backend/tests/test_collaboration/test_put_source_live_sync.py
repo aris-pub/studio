@@ -225,6 +225,51 @@ async def test_put_source_reaches_an_open_room_and_survives_its_saves(
     assert _doc_text(restored) == NEW
 
 
+# The second case only deletes text, which leaves the CRDT state vector unchanged.
+@pytest.mark.parametrize("new_source", [NEW, "# Title\n\nShared ending.\n"])
+async def test_put_source_survives_a_room_that_has_editors_but_no_client(
+    client, authenticated_user, collab_db, fresh_manager, db_session, monkeypatch, new_source
+):
+    """std-2jsx. Right after a backend restart, editors can still be in the
+    room while this process runs no client for the file. A PUT then writes
+    only to the database, and the client that joins later must not save the
+    room's old text over it."""
+    monkeypatch.setenv("YJS_READY_TIMEOUT_SECS", "5")
+    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
+    file_id = await _create_file(client, headers, OLD)
+    await _load_like_a_room(file_id)
+    _, state_before_put = await _row(db_session, file_id)
+
+    # The open editor holds the doc that was saved before the restart.
+    room_doc = Doc()
+    room_doc.get("text", type=Text)
+    room_doc.apply_update(bytes(state_before_put))
+
+    async with serve(_room_server(room_doc), "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        fresh_manager.websocket_base_url = f"ws://127.0.0.1:{port}"
+        assert not fresh_manager.is_running(file_id)
+        try:
+            response = await client.put(
+                f"/files/{file_id}", headers=headers, json={"source": new_source}
+            )
+            assert response.status_code == 200
+
+            # A new editor arrives and the relay starts a client for the room.
+            assert await fresh_manager.start_client(file_id) is True
+            reached = await _wait_for(lambda: _doc_text(room_doc) == new_source)
+            assert reached, f"the open editor still shows {_doc_text(room_doc)!r}"
+        finally:
+            await fresh_manager.shutdown_all()
+
+    source, state = await _row(db_session, file_id)
+    assert source == new_source, "the client saved the room's old text over the PUT"
+    restored = Doc()
+    restored.get("text", type=Text)
+    restored.apply_update(bytes(state))
+    assert _doc_text(restored) == new_source
+
+
 async def test_put_source_refuses_while_the_live_client_is_reconnecting(
     client, authenticated_user, collab_db, fresh_manager, db_session, monkeypatch
 ):
