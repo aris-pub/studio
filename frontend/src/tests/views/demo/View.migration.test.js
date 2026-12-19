@@ -33,7 +33,6 @@ vi.mock("@/views/demo/demoData.js", () => ({
   },
   demoUser: { id: 1, name: "Demo User" },
   demoFileStore: { files: [] },
-  demoAnnotations: [],
   createDemoApi: () => ({
     post: mockPost,
     get: mockGet,
@@ -215,7 +214,6 @@ describe("Demo View Migration Tests", () => {
       expect(provided.user).toBeDefined();
       expect(provided.fileStore).toBeDefined();
       expect(provided.file).toBeDefined();
-      expect(provided.annotations).toBeDefined();
       expect(provided.drawerOpen).toBeDefined();
       expect(provided.focusMode).toBeDefined();
     });
@@ -228,7 +226,9 @@ describe("Demo View Migration Tests", () => {
 
       const banner = wrapper.find(".demo-banner");
       expect(banner.exists()).toBe(true);
-      expect(banner.text()).toContain("Demo Mode - Experience RSM Studio workspace with sample content");
+      expect(banner.text()).toContain(
+        "Demo Mode - Experience RSM Studio workspace with sample content"
+      );
     });
 
     it("focus mode still toggles correctly", async () => {

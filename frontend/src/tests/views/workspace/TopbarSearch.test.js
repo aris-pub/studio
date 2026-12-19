@@ -66,14 +66,13 @@ describe("TopbarSearch.vue", () => {
     expect(wrapper.find("[data-testid='scope-chips']").exists()).toBe(true);
   });
 
-  it("renders all three scope chips in advanced mode", async () => {
+  it("renders the Output and Source scope chips in advanced mode", async () => {
     const wrapper = createWrapper();
     await wrapper.find("[data-testid='search-toggle-advanced']").trigger("click");
     const chips = wrapper.findAll("button-toggle-stub");
-    expect(chips.length).toBe(3);
+    expect(chips.length).toBe(2);
     expect(chips[0].attributes("text")).toBe("Output");
     expect(chips[1].attributes("text")).toBe("Source");
-    expect(chips[2].attributes("text")).toBe("Marginalia");
   });
 
   it("output chip is active by default", async () => {

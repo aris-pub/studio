@@ -1,20 +1,5 @@
 <script setup>
-  import {
-    ref,
-    shallowRef,
-    watch,
-    computed,
-    inject,
-    provide,
-    onBeforeMount,
-    onMounted,
-    onUnmounted,
-    useTemplateRef,
-    nextTick,
-  } from "vue";
-  import { useHighlightRenderer } from "@/composables/useHighlightRenderer.js";
-  import { useReactionDots } from "@/composables/useReactionDots.js";
-  import { annotationsEnabled } from "@/config/features.js";
+  import { ref, watch, computed, inject, onBeforeMount, useTemplateRef } from "vue";
   import tooltipsterUrl from "tooltipster/dist/js/tooltipster.bundle.min.js?url";
 
   async function initializeTooltipster() {
@@ -99,11 +84,6 @@
       console.error("Render error:", err);
     } finally {
       executeRenderInProgress = false;
-      await nextTick();
-      if (annotationsEnabled) {
-        applyHighlights();
-        applyReactionDots();
-      }
     }
     // The watcher skips a change that arrives while a render is running, so
     // render the newest HTML now if it changed in the meantime.
@@ -111,36 +91,6 @@
   };
 
   watch([onload, () => selfRef.value, () => props.htmlString], executeRender);
-
-  // Highlight rendering
-  const annotations = inject("annotations", ref([]));
-  const activeAnnotationId = inject("activeAnnotationId", ref(null));
-  const ydoc = inject("ydoc", shallowRef(null));
-  const { applyHighlights, setupClickHandler } = useHighlightRenderer(
-    annotations,
-    {
-      get value() {
-        return selfRef.value;
-      },
-    },
-    activeAnnotationId,
-    ydoc
-  );
-
-  const reactions = inject("reactions", ref([]));
-  const { applyReactionDots } = useReactionDots(reactions, {
-    get value() {
-      return annotationsEnabled ? selfRef.value : null;
-    },
-  });
-
-  let cleanupClickHandler = null;
-  onMounted(() => {
-    if (annotationsEnabled) cleanupClickHandler = setupClickHandler();
-  });
-  onUnmounted(() => {
-    cleanupClickHandler?.();
-  });
 </script>
 
 <template>
@@ -156,8 +106,6 @@
     <div v-if="showFooter" class="middle-footer">
       <div class="footer-logo"><Logo type="small" /></div>
     </div>
-
-    <AnnotationMenu v-if="annotationsEnabled" />
   </div>
 </template>
 

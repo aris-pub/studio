@@ -1,26 +1,19 @@
 <script setup>
-  import { inject, onMounted, useTemplateRef, ref, shallowRef, watch } from "vue";
+  import { inject, onMounted, useTemplateRef, ref, shallowRef } from "vue";
   import { IconSearch, IconAdjustmentsHorizontal } from "@/components/base/iconRegistry.js";
   import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts.js";
   import { useSearch } from "@/composables/useSearch.js";
-  import { annotationsEnabled } from "@/config/features.js";
 
   const manuscriptRef = inject("manuscriptRef");
   const file = inject("file");
   const showSearch = inject("showSearch", null);
   const cmView = inject("cmView", shallowRef(null));
-  const annotations = inject("annotations", ref([]));
-  const searchMatchedAnnotationIds = inject("searchMatchedAnnotationIds", shallowRef(new Set()));
-  const searchCurrentMarginaliaId = inject("searchCurrentMarginaliaId", ref(null));
-  const searchQueryForMarginalia = inject("searchQueryForMarginalia", ref(""));
 
   const {
     query,
     isSearching,
     isAdvanced,
     activeScopes,
-    marginaliaMatchIds,
-    currentMarginaliaId,
     hintText,
     buttonsDisabled,
     search,
@@ -29,19 +22,7 @@
     clear,
     toggleScope,
     toggleAdvanced,
-  } = useSearch({ manuscriptRef, file, cmView, annotations });
-
-  watch(marginaliaMatchIds, (ids) => {
-    searchMatchedAnnotationIds.value = ids;
-    searchQueryForMarginalia.value = ids.size > 0 ? query.value : "";
-  });
-
-  const activeAnnotationId = inject("activeAnnotationId", ref(null));
-
-  watch(currentMarginaliaId, (id) => {
-    searchCurrentMarginaliaId.value = id;
-    if (id !== null) activeAnnotationId.value = id;
-  });
+  } = useSearch({ manuscriptRef, file, cmView });
 
   const inputRef = useTemplateRef("inputRef");
   const searchText = ref("");
@@ -49,8 +30,6 @@
   const scopes = [
     { id: "output", label: "Output" },
     { id: "source", label: "Source" },
-    // Marginalia search targets annotations, hidden for the closed beta.
-    ...(annotationsEnabled ? [{ id: "marginalia", label: "Marginalia" }] : []),
   ];
 
   const onEnter = (ev) => {

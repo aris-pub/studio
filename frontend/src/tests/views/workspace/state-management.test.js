@@ -98,7 +98,6 @@ describe("Workspace State Management", () => {
             drawerOpen: ref(false),
             mobileMode: false,
             xsMode: false,
-            annotations: reactive([]),
             api: mockApi,
           },
           stubs: {
@@ -143,7 +142,6 @@ describe("Workspace State Management", () => {
             drawerOpen: ref(false),
             mobileMode: false,
             xsMode: false,
-            annotations: reactive([]),
             api: mockApi,
             file: mockFile,
           },
@@ -281,7 +279,6 @@ describe("Workspace State Management", () => {
             drawerContent,
             mobileMode: false,
             xsMode: false,
-            annotations: reactive([]),
             api: mockApi,
           },
           stubs: {
@@ -308,108 +305,6 @@ describe("Workspace State Management", () => {
       await nextTick();
 
       expect(wrapper.find(".outer").classes()).not.toContain("narrow");
-    });
-  });
-
-  describe("Annotation State Management", () => {
-    it("should manage annotation state reactively", async () => {
-      const annotations = reactive([{ id: 1, type: "comment", content: "Test comment" }]);
-
-      const wrapper = mount(Canvas, {
-        props: {
-          modelValue: { id: 42, source: "test" },
-          showEditor: false,
-          showSearch: false,
-        },
-        global: {
-          provide: {
-            focusMode: ref(false),
-            drawerOpen: ref(false),
-            mobileMode: false,
-            xsMode: false,
-            annotations,
-            api: mockApi,
-          },
-          stubs: {
-            ReaderTopbar: { template: "<div />" },
-            Dock: { template: "<div><slot/></div>" },
-            ManuscriptWrapper: { template: "<div />" },
-            DockableAnnotations: { template: "<div />" },
-            DockableSearch: { template: "<div />" },
-          },
-        },
-      });
-
-      // Should show right column with annotations
-      expect(wrapper.find(".right-column").exists()).toBe(true);
-      // no-annotations class removed; middle column is always flex: 1
-
-      // Remove annotations
-      annotations.splice(0);
-      await nextTick();
-
-      // Should hide right column
-      expect(wrapper.find(".right-column").exists()).toBe(false);
-      // no-annotations class removed; middle column is always flex: 1
-
-      // Add annotations back
-      annotations.push({ id: 2, type: "note", content: "New note" });
-      await nextTick();
-
-      // Should show right column again
-      expect(wrapper.find(".right-column").exists()).toBe(true);
-      // no-annotations class removed; middle column is always flex: 1
-    });
-
-    it("should handle annotation updates", async () => {
-      const annotations = reactive([
-        { id: 1, type: "comment", content: "Original comment", resolved: false },
-      ]);
-
-      const wrapper = mount(Canvas, {
-        props: {
-          modelValue: { id: 42, source: "test" },
-          showEditor: false,
-          showSearch: false,
-        },
-        global: {
-          provide: {
-            focusMode: ref(false),
-            drawerOpen: ref(false),
-            mobileMode: false,
-            xsMode: false,
-            annotations,
-            api: mockApi,
-          },
-          stubs: {
-            ReaderTopbar: { template: "<div />" },
-            Dock: { template: "<div><slot/></div>" },
-            ManuscriptWrapper: { template: "<div />" },
-            DockableAnnotations: {
-              template: "<div>{{ annotations.length }} annotations</div>",
-              computed: {
-                annotations() {
-                  return annotations;
-                },
-              },
-            },
-          },
-        },
-      });
-
-      // Update annotation properties
-      annotations[0].content = "Updated comment";
-      annotations[0].resolved = true;
-      await nextTick();
-
-      // Component should react to annotation changes
-      expect(wrapper.exists()).toBe(true);
-
-      // Add more annotations
-      annotations.push({ id: 2, type: "note", content: "Additional note" });
-      await nextTick();
-
-      expect(annotations.length).toBe(2);
     });
   });
 
@@ -552,7 +447,6 @@ describe("Workspace State Management", () => {
     it("should handle component remount with state preservation", async () => {
       const focusMode = ref(true);
       const drawerOpen = ref(true);
-      const annotations = reactive([{ id: 1, type: "comment", content: "Persistent comment" }]);
 
       const wrapper = mount(Canvas, {
         props: {
@@ -566,7 +460,6 @@ describe("Workspace State Management", () => {
             drawerOpen,
             mobileMode: false,
             xsMode: false,
-            annotations,
             api: mockApi,
           },
           stubs: {
@@ -585,7 +478,6 @@ describe("Workspace State Management", () => {
       // Check initial state
       expect(wrapper.find(".outer").classes()).toContain("focus");
       expect(wrapper.find(".outer").classes()).toContain("narrow");
-      expect(wrapper.find(".right-column").exists()).toBe(true);
 
       // Force rerender by updating props
       await wrapper.setProps({ showSearch: true });
@@ -594,7 +486,6 @@ describe("Workspace State Management", () => {
       // State should be preserved
       expect(wrapper.find(".outer").classes()).toContain("focus");
       expect(wrapper.find(".outer").classes()).toContain("narrow");
-      expect(wrapper.find(".right-column").exists()).toBe(true);
     });
 
     it("should handle state cleanup on unmount", async () => {
@@ -613,7 +504,6 @@ describe("Workspace State Management", () => {
             drawerOpen,
             mobileMode: false,
             xsMode: false,
-            annotations: reactive([]),
             api: mockApi,
           },
           stubs: {
@@ -639,7 +529,6 @@ describe("Workspace State Management", () => {
     it("should handle corrupted state gracefully", async () => {
       // Test with invalid/corrupted state values
       const corruptedFile = { id: "invalid", source: null, html: undefined };
-      const corruptedAnnotations = reactive([null, undefined, { malformed: true }]);
 
       const wrapper = mount(Canvas, {
         props: {
@@ -653,7 +542,6 @@ describe("Workspace State Management", () => {
             drawerOpen: ref(null), // Should be boolean
             mobileMode: false,
             xsMode: false,
-            annotations: corruptedAnnotations,
             api: mockApi,
           },
           stubs: {
@@ -706,7 +594,6 @@ describe("Workspace State Management", () => {
             drawerOpen: sharedDrawerOpen,
             mobileMode: false,
             xsMode: false,
-            annotations: reactive([]),
             api: mockApi,
           },
           stubs: {
