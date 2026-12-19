@@ -121,12 +121,12 @@ test.describe("Settings drawer: RSM's Reading panel @auth", () => {
   });
 
   test("Map shows and hides the map", async ({ page }) => {
-    await expect(page.locator(".scrollbar-minimap")).toBeVisible();
+    await expect(page.locator(".rsm-minimap")).toBeVisible();
     await page.click(tile("minimap", "off"));
     await expect(page.locator("html")).toHaveAttribute("data-reading-minimap", "off");
-    await expect(page.locator(".scrollbar-minimap")).toBeHidden();
+    await expect(page.locator(".rsm-minimap")).toBeHidden();
     await page.click(tile("minimap", "on"));
-    await expect(page.locator(".scrollbar-minimap")).toBeVisible();
+    await expect(page.locator(".rsm-minimap")).toBeVisible();
     expect((await saved(page)).minimap).toBe("on");
   });
 

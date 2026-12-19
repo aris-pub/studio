@@ -4,8 +4,7 @@ import { test, expect } from "../fixtures.js";
 import { AuthHelpers } from "../utils/auth-helpers.js";
 import { getBackendURL } from "../utils/test-config.js";
 
-// The file list gives every file an HTML with no sidebar, for the home minimap.
-// A paper opened from the list must still get RSM's full setup, the same as a
+// A paper opened from the file list must get RSM's full setup, the same as a
 // paper loaded by its URL: the sidebar works, the author block is closed, and
 // the paper is not hidden again once it is in the page.
 

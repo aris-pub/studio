@@ -362,4 +362,13 @@ describe("highlightSearchMatches utils", () => {
       expect(root.querySelector("span.math").classList.contains(mathContainerClass)).toBe(false);
     });
   });
+
+  it("gives each match a dot on RSM's minimap", () => {
+    const root = document.createElement("div");
+    root.innerHTML = "<p>alpha beta alpha</p>";
+    highlightSearchMatches(root, "alpha");
+    const marks = [...root.querySelectorAll(`mark.${highlightClass}`)];
+    expect(marks).toHaveLength(2);
+    for (const m of marks) expect(m.getAttribute("data-minimap-mark")).toBe("search");
+  });
 });

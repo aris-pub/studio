@@ -354,10 +354,11 @@ class TestUserFiles:
         assert response.status_code == 200
         assert isinstance(response.json(), list)
 
-    async def test_get_user_files_survives_file_that_fails_to_render(
+    async def test_get_user_files_lists_a_file_that_fails_to_render(
         self, client: AsyncClient, authenticated_user, auth_headers
     ):
-        """One file whose source makes rsm raise must not hide the other files."""
+        """The list renders no file, so a file whose source makes rsm raise is
+        listed like the others."""
         user_id = authenticated_user["user_id"]
         good_id = await create_test_file(client, auth_headers, user_id)
         response = await client.post(
@@ -377,8 +378,7 @@ class TestUserFiles:
         assert response.status_code == 200
         files = {f["id"]: f for f in response.json()}
         assert good_id in files and bad_id in files
-        assert files[good_id]["html"] != ""
-        assert files[bad_id]["html"] == ""
+        assert "html" not in files[good_id] and "html" not in files[bad_id]
 
     async def test_get_user_files_without_auth(self, client: AsyncClient):
         """Test getting user files without authentication."""

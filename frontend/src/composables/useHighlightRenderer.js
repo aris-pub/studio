@@ -30,6 +30,7 @@ export function useHighlightRenderer(annotations, manuscriptRef, activeAnnotatio
       el.style.removeProperty("border-radius");
       el.style.removeProperty("--mark-border");
       el.removeAttribute("data-highlight-annotation");
+      el.removeAttribute("data-minimap-mark");
     });
   }
 
@@ -177,6 +178,19 @@ export function useHighlightRenderer(annotations, manuscriptRef, activeAnnotatio
       }
 
       wrapRange(range, mark, colors);
+    }
+
+    // RSM's minimap draws a dot at each annotation's first piece, in its color
+    // (main.css). This runs after all the wrapping, because wrapping one
+    // annotation can split another's mark into copies.
+    for (const annotation of sorted) {
+      const first = el.querySelector(
+        `mark[data-annotation-id="${annotation.id}"], [data-highlight-annotation="${annotation.id}"]`
+      );
+      if (first) {
+        const name = HIGHLIGHT_COLORS[annotation.color] ? annotation.color : "purple";
+        first.setAttribute("data-minimap-mark", `annotation-${name}`);
+      }
     }
   }
 

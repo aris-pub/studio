@@ -35,13 +35,6 @@ vi.mock("@/views/workspace/DockableSearch.vue", () => ({
   },
 }));
 
-vi.mock("@/views/workspace/ScrollbarMinimap.vue", () => ({
-  default: {
-    name: "ScrollbarMinimap",
-    template: '<div data-testid="scrollbar-minimap-mock">ScrollbarMinimap</div>',
-    props: ["file", "mode", "orientation"],
-  },
-}));
 
 vi.mock("@/views/workspace/DockableAnnotations.vue", () => ({
   default: {

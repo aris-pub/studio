@@ -122,7 +122,6 @@ We thank the research participants who provided valuable feedback and the open-s
     { id: 2, name: "web-technology", color: "#10b981" },
     { id: 3, name: "research", color: "#f59e0b" },
   ],
-  minimap: null,
   ownerId: 1,
   selected: false,
   filtered: false,
