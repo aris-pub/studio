@@ -262,12 +262,18 @@ async def test_cross_user_reactions_denied(authenticated_client2, a_file):
 
 
 async def test_cross_user_annotations_denied(authenticated_client2, a_file, a_annotation):
-    """User B cannot highlight A's file, or remove A's highlight."""
+    """User B cannot highlight A's file, or move or remove A's highlight."""
     create = await authenticated_client2.post(
         "/annotations/",
         json={"file_id": a_file, "color": "yellow", "anchor_data": HIGHLIGHT, "selected_text": "x"},
     )
     assert create.status_code in DENIED, f"POST /annotations/ leaked: {create.status_code}"
+
+    move = await authenticated_client2.put(
+        f"/annotations/{a_annotation}",
+        json={"anchor_data": {**HIGHLIGHT, "text": "y"}, "selected_text": "y"},
+    )
+    assert move.status_code in DENIED, f"PUT annotation leaked: {move.status_code}"
 
     del_ann = await authenticated_client2.delete(f"/annotations/{a_annotation}")
     assert del_ann.status_code in DENIED, f"DELETE annotation leaked: {del_ann.status_code}"

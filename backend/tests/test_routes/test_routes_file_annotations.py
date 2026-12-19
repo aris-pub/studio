@@ -228,6 +228,113 @@ async def test_recolor_a_missing_highlight(client: AsyncClient, owner):
 
 
 # ---------------------------------------------------------------------------
+# Move to other words
+
+MOVED = {
+    **ANCHOR,
+    "start": {"src": "12", "offset": 6},
+    "end": {"src": "16", "offset": 9},
+    "text": "world and more",
+}
+
+
+async def test_move_own_highlight(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    hl = (await _create(client, h, fid, color="green")).json()
+    resp = await client.put(
+        f"/annotations/{hl['id']}",
+        headers=h,
+        json={"anchor_data": MOVED, "selected_text": "world and more"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["anchor_data"] == MOVED
+    assert resp.json()["selected_text"] == "world and more"
+    stored = (await _list(client, h, fid)).json()[0]
+    assert stored["anchor_data"] == MOVED
+    assert stored["selected_text"] == "world and more"
+    assert stored["color"] == "green"
+
+
+async def test_recolor_keeps_the_words(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    hl = (await _create(client, h, fid)).json()
+    await client.put(f"/annotations/{hl['id']}", headers=h, json={"color": "pink"})
+    stored = (await _list(client, h, fid)).json()[0]
+    assert stored["anchor_data"] == ANCHOR
+    assert stored["selected_text"] == "hello world"
+
+
+async def test_move_and_recolor_in_one_request(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    hl = (await _create(client, h, fid)).json()
+    resp = await client.put(
+        f"/annotations/{hl['id']}",
+        headers=h,
+        json={"color": "blue", "anchor_data": MOVED, "selected_text": "world and more"},
+    )
+    assert resp.status_code == 200
+    stored = (await _list(client, h, fid)).json()[0]
+    assert stored["color"] == "blue"
+    assert stored["anchor_data"] == MOVED
+
+
+@pytest.mark.parametrize(
+    "anchor",
+    [
+        {},
+        {**MOVED, "start": None},
+        {**MOVED, "end": {"src": "16", "offset": "9"}},
+        {**MOVED, "id": 3},
+        {**MOVED, "text": None},
+    ],
+)
+async def test_move_refuses_a_malformed_anchor(client: AsyncClient, owner, anchor):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    hl = (await _create(client, h, fid)).json()
+    resp = await client.put(
+        f"/annotations/{hl['id']}", headers=h, json={"anchor_data": anchor, "selected_text": "x"}
+    )
+    assert resp.status_code == 422
+    assert (await _list(client, h, fid)).json()[0]["anchor_data"] == ANCHOR
+
+
+async def test_a_change_of_nothing_is_refused(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    hl = (await _create(client, h, fid)).json()
+    assert (await client.put(f"/annotations/{hl['id']}", headers=h, json={})).status_code == 422
+
+
+async def test_no_one_moves_someone_elses_highlight(client: AsyncClient, owner, other):
+    uid, h = owner
+    oid, oh = other
+    fid = await _create_file(client, h, uid)
+    await _share(client, h, fid, oid)
+    theirs = (await _create(client, oh, fid)).json()
+    resp = await client.put(
+        f"/annotations/{theirs['id']}",
+        headers=h,
+        json={"anchor_data": MOVED, "selected_text": "world and more"},
+    )
+    assert resp.status_code == 404
+    stored = (await _list(client, oh, fid)).json()[0]
+    assert stored["anchor_data"] == ANCHOR
+    assert stored["selected_text"] == "hello world"
+
+
+async def test_move_a_missing_highlight(client: AsyncClient, owner):
+    _, h = owner
+    resp = await client.put(
+        "/annotations/99999", headers=h, json={"anchor_data": MOVED, "selected_text": "x"}
+    )
+    assert resp.status_code == 404
+
+
+# ---------------------------------------------------------------------------
 # Remove
 
 

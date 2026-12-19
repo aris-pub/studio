@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr
+from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -50,7 +50,17 @@ class HighlightCreate(BaseModel):
 
 
 class HighlightUpdate(BaseModel):
-    color: Color
+    """A new color, or new words (RSM's `move`), or both."""
+
+    color: Color | None = None
+    anchor_data: Anchor | None = None
+    selected_text: str | None = None
+
+    @model_validator(mode="after")
+    def _changes_something(self):
+        if self.color is None and self.anchor_data is None and self.selected_text is None:
+            raise ValueError("Give a color, anchor_data or selected_text")
+        return self
 
 
 class HighlightResponse(BaseModel):
@@ -129,14 +139,19 @@ async def list_highlights(
 
 
 @router.put("/{annotation_id}", response_model=HighlightResponse)
-async def recolor_highlight(
+async def update_highlight(
     annotation_id: int,
     data: HighlightUpdate,
     user: User = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ):
     row = await _own(annotation_id, user, db)
-    row.color = data.color  # type: ignore[assignment]
+    if data.color is not None:
+        row.color = data.color  # type: ignore[assignment]
+    if data.anchor_data is not None:
+        row.anchor_data = data.anchor_data.model_dump()  # type: ignore[assignment]
+    if data.selected_text is not None:
+        row.selected_text = data.selected_text  # type: ignore[assignment]
     await db.commit()
     await db.refresh(row)
     return row

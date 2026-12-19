@@ -143,6 +143,46 @@ describe("useStoredHighlights", () => {
       expect((await stored.prepare(mount)).highlights).toEqual([]);
     });
 
+    it("stores the new words of a stored highlight by its row id", async () => {
+      const { stored, mount, main } = setup();
+      await stored.prepare(mount);
+      fire(main, "move", { ...anchor("h-a", "the degree matrix of a tree"), color: "green" });
+      await flushPromises();
+      expect(api.put).toHaveBeenCalledWith("/annotations/7", {
+        anchor_data: anchor("h-a", "the degree matrix of a tree"),
+        selected_text: "the degree matrix of a tree",
+      });
+      expect((await stored.prepare(mount)).highlights).toEqual([
+        { ...anchor("h-a", "the degree matrix of a tree"), color: "green" },
+      ]);
+    });
+
+    it("stores the new words of a new highlight once it is stored", async () => {
+      let resolvePost;
+      api.post.mockImplementationOnce(() => new Promise((r) => (resolvePost = r)));
+      const { stored, mount, main } = setup();
+      await stored.prepare(mount);
+      fire(main, "create", { ...anchor("h-b", "trees"), color: "pink" });
+      fire(main, "move", { ...anchor("h-b", "all trees"), color: "pink" });
+      await flushPromises();
+      expect(api.put).not.toHaveBeenCalled();
+      resolvePost({ data: { id: 55 } });
+      await flushPromises();
+      expect(api.put).toHaveBeenCalledWith("/annotations/55", {
+        anchor_data: anchor("h-b", "all trees"),
+        selected_text: "all trees",
+      });
+    });
+
+    it("tells the reader when the new words cannot be saved", async () => {
+      api.put.mockRejectedValueOnce(new Error("down"));
+      const { stored, mount, main } = setup();
+      await stored.prepare(mount);
+      fire(main, "move", { ...anchor("h-a", "matrix"), color: "green" });
+      await flushPromises();
+      expect(toast.error).toHaveBeenCalled();
+    });
+
     it("recolors and removes a new highlight once it is stored", async () => {
       let resolvePost;
       api.post.mockImplementationOnce(() => new Promise((r) => (resolvePost = r)));

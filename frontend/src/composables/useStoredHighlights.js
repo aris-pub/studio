@@ -7,9 +7,9 @@ import { toast } from "@/utils/toast.js";
  * Before RSM sets up a page, `prepare` turns highlighting off in an editable
  * file, or fetches the reader's highlights of a read-only file and returns
  * them as RSM's `highlights` option. RSM then fires one `rsm:highlight` event
- * for each highlight made, recolored or removed, and `onEvent` stores that one
- * change. Each highlight is one annotation row whose anchor_data holds RSM's
- * saved highlight without its color.
+ * for each highlight made, recolored, moved to other words or removed, and
+ * `onEvent` stores that one change. Each highlight is one annotation row whose
+ * anchor_data holds RSM's saved highlight without its color.
  *
  * @param {Object} api - API instance
  * @param {import("vue").Ref<Object>} file - The open file
@@ -94,6 +94,17 @@ export function useStoredHighlights(api, file) {
       rowIds
         .get(id)
         ?.then((rowId) => rowId && api.put(`/annotations/${rowId}`, { color: highlight.color }))
+        .catch(failed);
+    } else if (action === "move") {
+      current.set(id, highlight);
+      const { color: _color, ...anchor } = highlight;
+      rowIds
+        .get(id)
+        ?.then(
+          (rowId) =>
+            rowId &&
+            api.put(`/annotations/${rowId}`, { anchor_data: anchor, selected_text: highlight.text })
+        )
         .catch(failed);
     } else if (action === "remove") {
       current.delete(id);
