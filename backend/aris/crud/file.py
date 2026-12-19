@@ -3,11 +3,11 @@ from datetime import UTC, datetime
 from typing import Any, Optional
 
 import rsm
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.engine import Result
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import File, FileStatus, file_tags
+from ..models import Annotation, File, FileStatus, file_tags
 from .utils import extract_section, extract_title
 
 
@@ -111,6 +111,7 @@ async def create_file(
     title: str = "",
     abstract: str = "",
     db: Optional[AsyncSession] = None,
+    read_only: bool = False,
 ):
     """Create a new file with RSM source content.
 
@@ -126,6 +127,8 @@ async def create_file(
         Abstract/summary of the file content (default: empty string).
     db : AsyncSession, optional
         SQLAlchemy async database session.
+    read_only : bool, optional
+        Whether the file starts read-only (default: False).
 
     Returns
     -------
@@ -143,6 +146,7 @@ async def create_file(
         owner_id=owner_id,
         source=source,
         status=FileStatus.DRAFT,
+        read_only=read_only,
     )
     if db is None:
         raise ValueError("Database session is required")
@@ -221,6 +225,28 @@ async def update_file(
     if abstract is not None:
         file.abstract = abstract
     file.last_edited_at = datetime.now(UTC)
+    await db.commit()
+    await db.refresh(file)
+    return file
+
+
+async def set_read_only(file_id: int, read_only: bool, db: AsyncSession):
+    """Set a file's read-only switch.
+
+    Switching to editable deletes every highlight on the file, because
+    highlights exist only in read-only files.
+
+    Returns
+    -------
+    File or None
+        The updated file, or None if it doesn't exist.
+    """
+    file = await get_file(file_id, db)
+    if not file:
+        return None
+    file.read_only = read_only
+    if not read_only:
+        await db.execute(delete(Annotation).where(Annotation.file_id == file_id))
     await db.commit()
     await db.refresh(file)
     return file

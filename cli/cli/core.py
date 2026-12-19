@@ -301,37 +301,13 @@ class StudioAPI:
         data: list[dict[str, Any]] = response.json()
         return data
 
-    def get_annotations(self, file_id: int) -> list[dict[str, Any]]:
-        """GET /annotations/?file_id={file_id}."""
+    def get_file(self, file_id: int) -> dict[str, Any]:
+        """GET /files/{file_id}."""
         response = requests.get(
-            f"{self.base_url}/annotations/",
-            params={"file_id": file_id},
+            f"{self.base_url}/files/{file_id}",
             headers=self._get_headers(),
             timeout=10,
         )
         response.raise_for_status()
-        data: list[dict[str, Any]] = response.json()
+        data: dict[str, Any] = response.json()
         return data
-
-    def delete_annotation(self, annotation_id: int) -> None:
-        """DELETE /annotations/{annotation_id} (soft-delete)."""
-        response = requests.delete(
-            f"{self.base_url}/annotations/{annotation_id}",
-            headers=self._get_headers(),
-            timeout=10,
-        )
-        response.raise_for_status()
-
-    def resolve_annotation(self, annotation_id: int) -> None:
-        """POST /annotations/{annotation_id}/resolve.
-
-        Resolve is distinct from delete: it marks the thread settled and hidden
-        by default but keeps it, so the annotation stays as the record of what
-        the agent did.
-        """
-        response = requests.post(
-            f"{self.base_url}/annotations/{annotation_id}/resolve",
-            headers=self._get_headers(),
-            timeout=10,
-        )
-        response.raise_for_status()

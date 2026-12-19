@@ -1,4 +1,4 @@
-"""File command group: studio file -f <file_id> [read|edit|comments|reply|resolve|assets]."""
+"""File command group: studio file -f <file_id> [read|edit|assets]."""
 
 
 import click

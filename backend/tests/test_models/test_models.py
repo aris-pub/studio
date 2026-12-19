@@ -6,8 +6,6 @@ import pytest
 
 from aris.models import (
     Annotation,
-    AnnotationMessage,
-    AnnotationVisibility,
     AvatarColor,
     File,
     FileStatus,
@@ -20,13 +18,6 @@ from aris.models import (
     "model, expected_indexes",
     [
         (Annotation, {"ix_annotation_file_id", "ix_annotation_owner_id"}),
-        (
-            AnnotationMessage,
-            {
-                "ix_annotation_message_annotation_id",
-                "ix_annotation_message_owner_id",
-            },
-        ),
         (
             File,
             {
@@ -103,7 +94,7 @@ async def test_annotation_creation(db_session):
         file_id=file.id,
         owner_id=user.id,
         color="purple",
-        anchor_data={"node_id": "1", "start_offset": 0, "end_offset": 10},
+        anchor_data={"id": "h1", "start": {"src": "1", "offset": 0}, "end": {"src": "1", "offset": 10}, "text": "Test text"},
         selected_text="Test text",
     )
     db_session.add(annotation)
@@ -114,48 +105,7 @@ async def test_annotation_creation(db_session):
     assert annotation.file_id == file.id
     assert annotation.owner_id == user.id
     assert annotation.color == "purple"
-    assert annotation.visibility == AnnotationVisibility.PRIVATE
     assert annotation.created_at is not None
-
-
-async def test_annotation_message_creation(db_session):
-    """Test creating an AnnotationMessage and linking it to Annotation and User."""
-    user = User(name="Test User", email="test@example.com", password_hash="test_hash")
-    db_session.add(user)
-    await db_session.commit()
-    await db_session.refresh(user)
-
-    file = File(owner_id=user.id, source="Test content")
-    db_session.add(file)
-    await db_session.commit()
-    await db_session.refresh(file)
-
-    annotation = Annotation(
-        file_id=file.id,
-        owner_id=user.id,
-        color="orange",
-        anchor_data={"node_id": "2", "start_offset": 5, "end_offset": 20},
-        selected_text="Sample text",
-    )
-    db_session.add(annotation)
-    await db_session.commit()
-    await db_session.refresh(annotation)
-
-    msg = AnnotationMessage(
-        annotation_id=annotation.id,
-        owner_id=user.id,
-        content="Sample note",
-    )
-    db_session.add(msg)
-    await db_session.commit()
-    await db_session.refresh(msg)
-
-    assert msg.id is not None
-    assert msg.content == "Sample note"
-    assert msg.annotation_id == annotation.id
-    assert msg.owner_id == user.id
-
-
 
 
 def test_user_has_email_verification_fields():

@@ -52,13 +52,11 @@ class TestDatabaseConstraints:
 
     async def test_annotation_constraints(self, db_session: AsyncSession, test_user, test_file):
         """Test annotation model constraints."""
-        from aris.models import AnnotationVisibility
-
         annotation = Annotation(
             file_id=test_file.id,
             owner_id=test_user.id,
             color="green",
-            anchor_data={"node_id": "3", "start_offset": 0, "end_offset": 15},
+            anchor_data={"id": "h1", "start": {"src": "3", "offset": 0}, "end": {"src": "3", "offset": 15}, "text": "constraint test"},
             selected_text="constraint test",
         )
         db_session.add(annotation)
@@ -69,7 +67,6 @@ class TestDatabaseConstraints:
         )
         created_annotation = result.scalars().first()
         assert created_annotation is not None
-        assert created_annotation.visibility == AnnotationVisibility.PRIVATE
         assert created_annotation.color == "green"
 
     async def test_tag_name_length_constraints(self, db_session: AsyncSession, test_user):

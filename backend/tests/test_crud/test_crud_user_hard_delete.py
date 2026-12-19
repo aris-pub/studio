@@ -13,7 +13,6 @@ import pytest
 from aris.crud.user import hard_delete_expired_users
 from aris.models import (
     Annotation,
-    AnnotationMessage,
     File,
     FileAsset,
     FilePermission,
@@ -51,7 +50,6 @@ async def test_hard_delete_cascades_and_preserves_attribution(
     owned = {
         "file": own,
         "annotation": own_ann,
-        "message": AnnotationMessage(annotation_id=own_ann.id, owner_id=test_user.id, content="m"),
         "version": FileVersion(
             file_id=own.id, version_number=1, rsm_content="v", created_by=test_user.id
         ),
@@ -92,7 +90,6 @@ async def test_hard_delete_cascades_and_preserves_attribution(
     models = {
         "file": File,
         "annotation": Annotation,
-        "message": AnnotationMessage,
         "version": FileVersion,
         "asset": FileAsset,
         "permission": FilePermission,

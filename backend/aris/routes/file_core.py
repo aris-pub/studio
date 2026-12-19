@@ -119,6 +119,7 @@ async def get_files(
             "abstract": f.abstract,
             "last_edited_at": f.last_edited_at,
             "source": f.source,
+            "read_only": f.read_only,
             "owner_id": f.owner_id,
             "status": f.status.value,
             "created_at": f.created_at,
@@ -222,6 +223,7 @@ async def get_file(
         "abstract": doc.abstract,
         "last_edited_at": doc.last_edited_at,
         "source": doc.source,
+        "read_only": doc.read_only,
         "owner_id": doc.owner_id,
         "status": doc.status.value,
         "created_at": doc.created_at,
@@ -259,6 +261,7 @@ async def update_file(
     HTTPException
         404 error if file is not found.
         403 error if user lacks EDIT permission.
+        409 error if the request changes the source of a read-only file.
         503 error if a live editing session for the file is reconnecting, so
         a new source cannot be applied to it yet.
 
@@ -287,6 +290,8 @@ async def update_file(
     # new source must go into that doc. The client saves it, and the DB write
     # below then leaves source alone.
     source = file_data.source or None
+    if source is not None and current.read_only:
+        raise HTTPException(status_code=409, detail="This file is read-only")
     if source is not None:
         try:
             if await get_collaboration_manager().replace_source(file_id, source):
@@ -310,10 +315,34 @@ async def update_file(
         "abstract": doc.abstract,
         "last_edited_at": doc.last_edited_at,
         "source": doc.source,
+        "read_only": doc.read_only,
         "owner_id": doc.owner_id,
         "status": doc.status.value,
         "created_at": doc.created_at,
     }
+
+
+class ReadOnlyUpdate(BaseModel):
+    read_only: bool
+
+
+@router.put("/{file_id}/read-only")
+async def set_read_only(
+    file_id: int,
+    data: ReadOnlyUpdate,
+    user_role: FileRole = Depends(require_manage),
+    db: AsyncSession = Depends(get_db),
+):
+    """Switch a file to read-only or back to editable (Owner only).
+
+    No one can change the source of a read-only file, and readers can
+    highlight it. Highlights exist only in read-only files, so switching back
+    to editable deletes every highlight on the file, everyone's.
+    """
+    doc = await crud.set_read_only(file_id, data.read_only, db)
+    if not doc:
+        raise HTTPException(status_code=404, detail="File not found")
+    return {"id": doc.id, "read_only": doc.read_only}
 
 
 @router.delete("/{file_id}")

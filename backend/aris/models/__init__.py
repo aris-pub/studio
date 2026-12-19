@@ -23,7 +23,7 @@ from .file import (
 )
 from .permission import FilePermission, FileRole
 from .invitation import FileInvitation
-from .annotation import Annotation, AnnotationMessage, AnnotationVisibility
+from .annotation import Annotation
 from .signup import Feedback, InterestLevel, Signup, SignupStatus
 from .mock_data import *  # noqa: F401, F403
 # isort: on
@@ -45,8 +45,6 @@ __all__ = [
     "FileRole",
     "FileInvitation",
     "Annotation",
-    "AnnotationMessage",
-    "AnnotationVisibility",
     "Feedback",
     "InterestLevel",
     "Signup",

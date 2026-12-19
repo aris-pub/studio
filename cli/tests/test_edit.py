@@ -269,6 +269,7 @@ class TestEditCommand:
         with (
             patch("cli.core.SESSION_FILE", session_file),
             patch("cli.commands.edit._run_edit", return_value=mock_result),
+            patch("cli.core.StudioAPI.get_file", return_value={"id": 200, "read_only": False}),
         ):
             runner = CliRunner()
             result = runner.invoke(
@@ -290,6 +291,7 @@ class TestEditCommand:
         with (
             patch("cli.core.SESSION_FILE", session_file),
             patch("cli.commands.edit._run_edit", return_value=mock_result),
+            patch("cli.core.StudioAPI.get_file", return_value={"id": 200, "read_only": False}),
         ):
             runner = CliRunner()
             result = runner.invoke(
@@ -310,6 +312,7 @@ class TestEditCommand:
         with (
             patch("cli.core.SESSION_FILE", session_file),
             patch("cli.commands.edit._run_edit", return_value=mock_result),
+            patch("cli.core.StudioAPI.get_file", return_value={"id": 200, "read_only": False}),
         ):
             runner = CliRunner()
             result = runner.invoke(
@@ -319,6 +322,40 @@ class TestEditCommand:
             data = json.loads(result.output)
             assert data["status"] == "ok"
             assert data["file_id"] == 200
+
+
+    def test_edit_refuses_a_read_only_file(self, tmp_path: Path) -> None:
+        """A read-only file's source can't change, so edit stops before connecting."""
+        session_file = self._make_session(tmp_path)
+        with (
+            patch("cli.core.SESSION_FILE", session_file),
+            patch("cli.commands.edit._run_edit") as run_edit,
+            patch("cli.commands.edit._run_patch") as run_patch,
+            patch("cli.core.StudioAPI.get_file", return_value={"id": 200, "read_only": True}),
+        ):
+            runner = CliRunner()
+            result = runner.invoke(cli, ["file", "-f", "200", "edit", "--stdin"], input="hello")
+            assert result.exit_code != 0
+            assert "read-only" in result.output
+            run_edit.assert_not_called()
+            run_patch.assert_not_called()
+
+    def test_edit_refuses_a_read_only_file_as_json(self, tmp_path: Path) -> None:
+        session_file = self._make_session(tmp_path)
+        with (
+            patch("cli.core.SESSION_FILE", session_file),
+            patch("cli.commands.edit._run_edit") as run_edit,
+            patch("cli.core.StudioAPI.get_file", return_value={"id": 200, "read_only": True}),
+        ):
+            runner = CliRunner()
+            result = runner.invoke(
+                cli, ["file", "-f", "200", "edit", "--stdin", "--json"], input="hello"
+            )
+            assert result.exit_code != 0
+            data = json.loads(result.output)
+            assert data["status"] == "error"
+            assert "read-only" in data["error"]
+            run_edit.assert_not_called()
 
 
 class TestDiffOps:

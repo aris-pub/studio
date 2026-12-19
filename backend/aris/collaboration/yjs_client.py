@@ -670,7 +670,7 @@ class YDocClient:
                 await session.execute(
                     sql_text(
                         "UPDATE files SET source = :content, ydoc_state = :ydoc_state "
-                        "WHERE id = :file_id"
+                        "WHERE id = :file_id AND NOT read_only"
                     ),
                     {
                         "content": content,
