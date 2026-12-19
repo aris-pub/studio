@@ -1,12 +1,12 @@
 <script setup>
-  import { ref, shallowRef, inject, provide } from "vue";
+  import { ref, shallowRef, computed, inject, provide } from "vue";
   import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts.js";
   import EditorTopbar from "./EditorTopbar.vue";
   import EditorToolbar from "./EditorToolbar.vue";
   import EditorStatusBar from "./EditorStatusBar.vue";
   import EditorCodeMirror from "./EditorCodeMirror.vue";
   import EditorFiles from "./EditorFiles.vue";
-  import { IconLock } from "@/components/base/iconRegistry.js";
+  import { IconLock, IconPencilOff } from "@/components/base/iconRegistry.js";
 
   const props = defineProps({});
   const file = defineModel({ type: Object, required: true });
@@ -16,8 +16,10 @@
 
   const api = inject("api");
   const showVersion = inject("showVersion");
-  const mobileMode = inject("mobileMode");
+  const mobileMode = inject("mobileMode", ref(false));
   const ytext = inject("ytext", shallowRef(null));
+  const fileReadOnly = computed(() => !!file.value?.readOnly);
+  const showBanner = computed(() => mobileMode.value || fileReadOnly.value);
 
   // Compile: render the current Y.js source
   const isCompiling = ref(false);
@@ -171,19 +173,26 @@
   <div class="editor">
     <EditorTopbar
       v-model="tabIndex"
+      :can-compile="!fileReadOnly"
       @compile="onCompile"
       @upload="onUpload"
       @sync-to-preview="onSyncToPreview"
     />
     <div class="content">
-      <EditorToolbar v-if="tabIndex === 0 && !mobileMode" />
-      <div v-if="mobileMode && tabIndex === 0" class="mobile-readonly-banner">
-        <IconLock :size="14" aria-hidden="true" />
-        Read-only on mobile
+      <EditorToolbar v-if="tabIndex === 0 && !showBanner" />
+      <div v-if="showBanner && tabIndex === 0" class="mobile-readonly-banner">
+        <template v-if="fileReadOnly">
+          <IconPencilOff :size="14" aria-hidden="true" />
+          Read-only
+        </template>
+        <template v-else>
+          <IconLock :size="14" aria-hidden="true" />
+          Read-only on mobile
+        </template>
       </div>
       <EditorCodeMirror v-if="tabIndex === 0" v-model="file" />
       <EditorFiles v-if="tabIndex === 1" v-model="file" />
-      <EditorStatusBar v-if="tabIndex === 0 && !mobileMode" />
+      <EditorStatusBar v-if="tabIndex === 0 && !showBanner" />
     </div>
   </div>
 </template>

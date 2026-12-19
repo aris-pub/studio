@@ -7,6 +7,8 @@
     version: { type: Object, required: true },
     fileId: { type: Number, required: true },
     isOwner: { type: Boolean, required: true },
+    // The source of a read-only file cannot change, so it is never restored.
+    readOnly: { type: Boolean, default: false },
   });
 
   const emit = defineEmits(["close", "restored"]);
@@ -54,7 +56,7 @@
   );
 
   const isSoleParticipant = computed(() => participantCount.value <= 1);
-  const canRestore = computed(() => props.isOwner && isSoleParticipant.value);
+  const canRestore = computed(() => !props.readOnly && props.isOwner && isSoleParticipant.value);
 
   // If a peer joins while the confirmation dialog is open, collapse it back so restore
   // can no longer be triggered concurrently.
@@ -255,6 +257,13 @@
             title="Restore this version (Owner only)"
             @click="handleRestoreClick"
           />
+          <div
+            v-else-if="readOnly"
+            class="restore-blocked-note"
+            data-testid="restore-read-only-note"
+          >
+            A read-only file can't be restored to an earlier version.
+          </div>
           <div
             v-else-if="isOwner"
             class="restore-blocked-note"

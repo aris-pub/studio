@@ -122,6 +122,15 @@
   // retry function in a ref to keep that contract.
   provide("collabRetry", shallowRef(collab.retry));
 
+  // The collaboration token carries a role, and a read-only file gets one that
+  // cannot write, so connect again with a new token when the owner switches.
+  watch(
+    () => file.value?.readOnly,
+    (now, before) => {
+      if (before !== undefined && now !== undefined && now !== before) collab.retry();
+    }
+  );
+
   // Shared CodeMirror view — the editor panel writes it, VersionPreviewModal reads
   // it for restore. Owned here so a Sidebar sibling can read it, but it stays null
   // until the editor panel mounts.

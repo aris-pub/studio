@@ -20,6 +20,8 @@
   import FilesItemCollaborators from "./FilesItemCollaborators.vue";
   import FilesItemRole from "./FilesItemRole.vue";
   import ConfirmationModal from "@/components/ConfirmationModal.vue";
+  import { IconPencilOff } from "@/components/base/iconRegistry.js";
+  import { useReadOnlySwitch } from "@/composables/useReadOnlySwitch.js";
 
   const file = defineModel({ type: Object, required: true });
   const api = inject("api");
@@ -113,6 +115,15 @@
   };
   const handleDeleteClose = () => (showDeleteModal.value = false);
 
+  const isOwner = computed(() => File.isOwner(file.value, user.value));
+  const {
+    showConfirm: showEditableModal,
+    confirmMessage: editableMessage,
+    setReadOnly: onSetReadOnly,
+    confirm: handleEditableConfirm,
+    cancel: handleEditableCancel,
+  } = useReadOnlySwitch(file, api);
+
   // Generate confirmation message with file name
   const deleteMessage = computed(() => {
     const fileName = file.value?.title || "this file";
@@ -183,6 +194,15 @@
       <div class="title-cell" :class="{ unseen: file.unseen }">
         <FileTitle ref="file-title-ref" :file="file" />
         <FilesItemRole :role="file.role" />
+        <span
+          v-if="file.readOnly"
+          class="read-only-icon"
+          data-testid="read-only-icon"
+          role="img"
+          aria-label="Read-only"
+        >
+          <IconPencilOff :size="16" aria-hidden="true" />
+        </span>
       </div>
 
       <template v-if="!xsMode">
@@ -200,6 +220,9 @@
         -->
       <FileMenu
         ref="menu-ref"
+        :read-only="!!file.readOnly"
+        :can-set-read-only="isOwner"
+        @set-read-only="onSetReadOnly"
         @rename="onRename"
         @duplicate="onDuplicate"
         @delete="onDelete"
@@ -222,6 +245,18 @@
       @confirm="handleDeleteConfirm"
       @cancel="handleDeleteClose"
       @close="handleDeleteClose"
+    />
+
+    <ConfirmationModal
+      :show="showEditableModal"
+      title="Make editable?"
+      :message="editableMessage"
+      confirm-text="Make editable"
+      cancel-text="Cancel"
+      variant="danger"
+      @confirm="handleEditableConfirm"
+      @cancel="handleEditableCancel"
+      @close="handleEditableCancel"
     />
   </div>
 </template>
@@ -278,6 +313,12 @@
       overflow: hidden;
       position: relative;
       min-width: 0;
+    }
+
+    & .read-only-icon {
+      display: inline-flex;
+      color: var(--gray-500);
+      flex-shrink: 0;
     }
 
     & .title-cell.unseen::before {

@@ -30,6 +30,7 @@ vi.mock("vue-router", () => ({
 const mockApi = {
   get: vi.fn(),
   post: vi.fn(),
+  put: vi.fn(),
 };
 
 const mockUser = {
@@ -462,6 +463,87 @@ describe("DrawerFile", () => {
       // Instead, test that the modal starts closed
       const modal = wrapper.findComponent({ name: "ConfirmationModal" });
       expect(modal.props("show")).toBe(false);
+    });
+  });
+
+  describe("read-only switch", () => {
+    const ownFile = () => ({ ...mockFile, ownerId: 1, readOnly: false });
+    const switchRow = (w) => w.find('[data-testid="read-only-switch"]');
+    const editableModal = (w) =>
+      w
+        .findAllComponents({ name: "ConfirmationModal" })
+        .find((m) => m.props("title") === "Make editable?");
+
+    beforeEach(() => {
+      mockApi.put.mockImplementation(async (_url, body) => ({
+        data: { id: 123, read_only: body.read_only },
+      }));
+    });
+
+    it("shows the owner a Read-only checkbox with its description", () => {
+      wrapper = createWrapper({ file: ownFile() });
+      const row = switchRow(wrapper);
+      expect(row.exists()).toBe(true);
+      expect(row.text()).toContain("Read-only");
+      expect(row.text()).toContain(
+        "No one can change the source. Readers can highlight the paper."
+      );
+    });
+
+    it("hides the checkbox from everyone but the owner", () => {
+      wrapper = createWrapper({ file: { ...mockFile, ownerId: 2, role: "EDITOR" } });
+      expect(switchRow(wrapper).exists()).toBe(false);
+    });
+
+    it("sits between Duplicate and Delete", () => {
+      wrapper = createWrapper({ file: ownFile() });
+      const sections = wrapper.findAll(".section-stub");
+      expect(sections).toHaveLength(4);
+      expect(sections[1].text()).toContain("Duplicate");
+      expect(sections[2].find('[data-testid="read-only-switch"]').exists()).toBe(true);
+      expect(sections[3].text()).toContain("Delete");
+    });
+
+    it("is checked when the file is read-only", () => {
+      wrapper = createWrapper({ file: { ...ownFile(), readOnly: true } });
+      expect(switchRow(wrapper).find("input[type=checkbox]").element.checked).toBe(true);
+    });
+
+    it("makes the file read-only when checked", async () => {
+      const file = ownFile();
+      wrapper = createWrapper({ file });
+      await switchRow(wrapper).find("input[type=checkbox]").setValue(true);
+      await flushPromises();
+      expect(mockApi.put).toHaveBeenCalledWith("/files/123/read-only", { read_only: true });
+      expect(file.readOnly).toBe(true);
+    });
+
+    it("asks with the highlight count before making the file editable", async () => {
+      mockApi.get.mockResolvedValue({ data: { count: 2 } });
+      const file = { ...ownFile(), readOnly: true };
+      wrapper = createWrapper({ file });
+      await switchRow(wrapper).find("input[type=checkbox]").setValue(false);
+      await flushPromises();
+      expect(mockApi.put).not.toHaveBeenCalled();
+      const modal = editableModal(wrapper);
+      expect(modal.props("show")).toBe(true);
+      expect(modal.props("message")).toContain("2 highlights");
+
+      await modal.vm.$emit("confirm");
+      await flushPromises();
+      expect(mockApi.put).toHaveBeenCalledWith("/files/123/read-only", { read_only: false });
+      expect(file.readOnly).toBe(false);
+    });
+
+    it("keeps the checkbox checked when the owner cancels", async () => {
+      mockApi.get.mockResolvedValue({ data: { count: 2 } });
+      wrapper = createWrapper({ file: { ...ownFile(), readOnly: true } });
+      const box = switchRow(wrapper).find("input[type=checkbox]");
+      await box.setValue(false);
+      await flushPromises();
+      await editableModal(wrapper).vm.$emit("cancel");
+      await flushPromises();
+      expect(box.element.checked).toBe(true);
     });
   });
 });

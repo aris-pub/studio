@@ -441,6 +441,7 @@
                   :keys="true"
                   :show-footer="true"
                   :scroller="innerRef"
+                  stored-highlights
                 />
                 <ManuscriptPresence
                   v-if="file.html && contentLoaded && (!mobileMode || (mobileMode && !showEditor))"

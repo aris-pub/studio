@@ -1,11 +1,13 @@
 <script setup>
-  import { ref, inject, computed } from "vue";
+  import { ref, inject, computed, watch } from "vue";
   import { useRouter } from "vue-router";
   import { captureException } from "@sentry/vue";
   import { File } from "@/models/File.js";
   import { downloadBlob } from "@/utils/download.js";
   import { toast } from "@/utils/toast.js";
   import ConfirmationModal from "@/components/ConfirmationModal.vue";
+  import Checkbox from "@/components/base/Checkbox.vue";
+  import { useReadOnlySwitch } from "@/composables/useReadOnlySwitch.js";
 
   const api = inject("api");
   const user = inject("user");
@@ -143,6 +145,32 @@
   function handleDeleteClose() {
     showDeleteModal.value = false;
   }
+
+  const isOwner = computed(() => File.isOwner(file.value, user.value));
+  const readOnlySwitch = useReadOnlySwitch(file, api);
+  const showEditableModal = readOnlySwitch.showConfirm;
+  const editableMessage = readOnlySwitch.confirmMessage;
+
+  // The box follows the file, so it goes back to checked when the owner cancels
+  // or the switch fails.
+  const readOnlyBox = ref(!!file.value?.readOnly);
+  watch(
+    () => file.value?.readOnly,
+    (value) => (readOnlyBox.value = !!value)
+  );
+  async function onReadOnlyBox(value) {
+    readOnlyBox.value = value;
+    await readOnlySwitch.setReadOnly(value);
+    readOnlyBox.value = !!file.value?.readOnly;
+  }
+  async function handleEditableConfirm() {
+    await readOnlySwitch.confirm();
+    readOnlyBox.value = !!file.value?.readOnly;
+  }
+  function handleEditableCancel() {
+    readOnlySwitch.cancel();
+    readOnlyBox.value = !!file.value?.readOnly;
+  }
 </script>
 
 <template>
@@ -183,6 +211,23 @@
       </template>
     </Section>
 
+    <Section v-if="isOwner">
+      <template #content>
+        <div class="read-only-switch" data-testid="read-only-switch">
+          <Checkbox
+            id="file-read-only"
+            :model-value="readOnlyBox"
+            @update:model-value="onReadOnlyBox"
+          >
+            Read-only
+          </Checkbox>
+          <p class="read-only-description">
+            No one can change the source. Readers can highlight the paper.
+          </p>
+        </div>
+      </template>
+    </Section>
+
     <Section theme="danger">
       <template #content>
         <button class="action-row action-row--danger" @click="onDelete">
@@ -204,6 +249,18 @@
     @confirm="handleDeleteConfirm"
     @cancel="handleDeleteClose"
     @close="handleDeleteClose"
+  />
+
+  <ConfirmationModal
+    :show="showEditableModal"
+    title="Make editable?"
+    :message="editableMessage"
+    confirm-text="Make editable"
+    cancel-text="Cancel"
+    variant="danger"
+    @confirm="handleEditableConfirm"
+    @cancel="handleEditableCancel"
+    @close="handleEditableCancel"
   />
 </template>
 
@@ -251,6 +308,16 @@
 
   .action-chevron {
     color: var(--text-subtle);
+  }
+
+  .read-only-switch {
+    margin-bottom: 16px;
+  }
+
+  .read-only-description {
+    color: var(--gray-500);
+    font-size: 13px;
+    margin: 4px 0 0 0;
   }
 
   .spinning {

@@ -22,6 +22,7 @@ vi.mock("@/models/File.js", () => ({
   File: {
     openFile: vi.fn(),
     toJSON: vi.fn((file) => ({ ...file })),
+    isOwner: vi.fn(() => false),
   },
 }));
 

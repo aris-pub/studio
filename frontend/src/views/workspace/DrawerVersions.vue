@@ -324,6 +324,7 @@
         :version="selectedVersion"
         :file-id="fileId"
         :is-owner="isOwner"
+        :read-only="!!file?.readOnly"
         @close="closePreviewModal"
         @restored="handleVersionRestored"
       />

@@ -25,9 +25,9 @@ export class File {
       last_edited_at: rawData.last_edited_at || new Date().toISOString(),
       tags: rawData.tags || [],
       collaborators: rawData.collaborators || [],
-      reactions: rawData.reactions || [],
       ownerId: rawData.owner_id || null,
       role: rawData.role || null,
+      readOnly: !!rawData.read_only,
 
       // UI state
       selected: rawData.selected || false,
@@ -85,6 +85,8 @@ export class File {
       // The backend expects owner_id and not ownerId
       fileData.owner_id = user.id;
       delete fileData.ownerId;
+      // The server refuses any save that carries source for a read-only file.
+      if (file.readOnly) delete fileData.source;
 
       if (file.id) {
         // Update existing file
@@ -100,6 +102,29 @@ export class File {
       console.error(`Error saving file:`, error);
       return false;
     }
+  }
+
+  /**
+   * Whether the user owns the file.
+   * @param {Object} file - The file object
+   * @param {Object} user - The current user
+   */
+  static isOwner(file, user) {
+    if (!file) return false;
+    return file.role === "OWNER" || (!!user?.id && file.ownerId === user.id);
+  }
+
+  /**
+   * Switches the file between read-only and editable. Only the owner may.
+   * Making a file editable deletes every highlight on it.
+   * @param {Object} file - The file object
+   * @param {Boolean} readOnly - The new state
+   * @param {Object} api - API instance
+   */
+  static async setReadOnly(file, readOnly, api) {
+    const response = await api.put(`/files/${file.id}/read-only`, { read_only: readOnly });
+    file.readOnly = !!response.data.read_only;
+    return file;
   }
 
   /**

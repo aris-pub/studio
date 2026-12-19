@@ -1,5 +1,14 @@
 <script setup>
-  import { ref, watch, computed, inject, onBeforeMount, useTemplateRef } from "vue";
+  import {
+    ref,
+    watch,
+    computed,
+    inject,
+    onBeforeMount,
+    onBeforeUnmount,
+    useTemplateRef,
+  } from "vue";
+  import { useStoredHighlights } from "@/composables/useStoredHighlights.js";
   import tooltipsterUrl from "tooltipster/dist/js/tooltipster.bundle.min.js?url";
 
   async function initializeTooltipster() {
@@ -22,10 +31,14 @@
     showFooter: { type: Boolean, default: false },
     // The element that scrolls the paper, for RSM's minimap.
     scroller: { type: Object, default: null },
+    // Whether this is the open file's paper, whose reader highlights Studio stores.
+    storedHighlights: { type: Boolean, default: false },
   });
   const emit = defineEmits(["mounted-at"]);
 
   const api = inject("api");
+  const file = inject("file", ref(null));
+  const highlights = useStoredHighlights(api, file);
 
   const onload = ref(null);
   let lastHtmlString = null;
@@ -68,10 +81,12 @@
 
       // Every version of the paper is set up by RSM as on a fresh page.
       mountPoint.innerHTML = props.htmlString;
+      const highlightOptions = props.storedHighlights ? await highlights.prepare(mountPoint) : {};
       await onload.value(mountPoint, {
         keys: props.keys,
         path: staticPath,
         scroller: props.scroller,
+        ...highlightOptions,
       });
 
       mountPoint.querySelectorAll("mjx-container[tabindex]").forEach((el) => {
@@ -91,6 +106,23 @@
   };
 
   watch([onload, () => selfRef.value, () => props.htmlString], executeRender);
+
+  // RSM reads the highlights once, when it sets up the page, so the page is
+  // set up again when another file opens or the owner switches read-only.
+  watch([() => file.value?.id, () => file.value?.readOnly], () => {
+    if (!props.storedHighlights) return;
+    highlights.reset();
+    lastHtmlString = null;
+    executeRender();
+  });
+
+  watch(mountPointRef, (el, old) => {
+    old?.removeEventListener("rsm:highlight", highlights.onEvent);
+    if (props.storedHighlights) el?.addEventListener("rsm:highlight", highlights.onEvent);
+  });
+  onBeforeUnmount(() => {
+    mountPointRef.value?.removeEventListener("rsm:highlight", highlights.onEvent);
+  });
 </script>
 
 <template>
