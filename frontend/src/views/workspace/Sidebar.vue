@@ -221,6 +221,12 @@
     border-radius: 16px 16px 0 0;
   }
 
+  /* RSM's highlight row is open in RSM's bar, which is drawn in this bar's
+     place (Canvas.vue). */
+  :global(.view:has(.rail-strip > .rsm-hl-row:not([hidden])) .sb-wrapper.mobile) {
+    visibility: hidden;
+  }
+
   .sep {
     margin-block: 8px;
     padding-block: 4px;

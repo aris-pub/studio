@@ -811,6 +811,34 @@
   .outer.mobile .preview-frame :deep(.manuscriptwrapper .rail-strip) {
     display: none;
   }
+  /* RSM opens its highlight row inside its own bar. While the row is open, that
+     bar is drawn where Studio's bar is (the preview ends at the top of Studio's
+     bar, and the preview is the box that the fixed bar is placed in), so the
+     row takes the place of Studio's buttons, as it takes the place of RSM's
+     buttons on an RSM page. Sidebar.vue hides Studio's bar meanwhile, and the
+     wrapper stops clipping so that the bar can be drawn below the preview. */
+  .outer.mobile .inner-wrapper:has(.rail-strip > .rsm-hl-row:not([hidden])) {
+    overflow: visible;
+  }
+  .outer.mobile
+    .preview-frame
+    :deep(.manuscriptwrapper .rail-strip:has(> .rsm-hl-row:not([hidden]))) {
+    display: flex;
+    top: 100%;
+    bottom: auto;
+    left: 0;
+    right: 0;
+    height: var(--mobile-bar-height);
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    box-sizing: border-box;
+    border: 0;
+    border-top: var(--border-extrathin) solid var(--border-primary);
+    border-radius: 16px 16px 0 0;
+    background-color: var(--surface-hover);
+  }
+  .outer.mobile .preview-frame :deep(.manuscriptwrapper .rail-strip > .rsm-hl-row) {
+    background: transparent;
+  }
   @container rsm-page (width < 768px) {
     .outer.mobile .preview-frame :deep(.manuscriptwrapper .proof-rail.active.open) {
       left: 8px;
