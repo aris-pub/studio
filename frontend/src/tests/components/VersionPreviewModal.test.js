@@ -326,6 +326,25 @@ describe("VersionPreviewModal", () => {
     });
   });
 
+  describe("restore on a read-only file", () => {
+    beforeEach(async () => {
+      wrapper = createWrapper({ isOwner: true, readOnly: true });
+      await wrapper.vm.$nextTick();
+    });
+
+    // The source of a read-only file cannot change, and the server would not
+    // save a restored version.
+    it("does not offer restore, even to the owner", () => {
+      expect(wrapper.find('[data-testid="restore-version-button"]').exists()).toBe(false);
+    });
+
+    it("says why", () => {
+      expect(wrapper.find('[data-testid="restore-read-only-note"]').text()).toBe(
+        "A read-only file can't be restored to an earlier version."
+      );
+    });
+  });
+
   describe("header information", () => {
     beforeEach(async () => {
       wrapper = createWrapper();

@@ -81,12 +81,14 @@ async def import_file(
     title = title_match.group(1).strip() if title_match else os.path.splitext(filename)[0]
 
     # crud.create_file also creates the OWNER permission for the creator.
+    # Imported files start read-only (std-vmhn), so readers can highlight them.
     result = await crud.create_file(
         source=rsm_source,
         owner_id=user.id,
         title=title,
         abstract="",
         db=db,
+        read_only=True,
     )
 
     return {"id": result.id}

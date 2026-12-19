@@ -2,34 +2,28 @@
   import {
     ref,
     shallowRef,
-    reactive,
     computed,
     watch,
     watchEffect,
     inject,
-    isRef,
     provide,
     useTemplateRef,
     nextTick,
     onMounted,
     onUnmounted,
   } from "vue";
-  import { useElementSize, useScroll } from "@vueuse/core";
+  import { useScroll } from "@vueuse/core";
   import { useRoute } from "vue-router";
 
   import { registerAsFallback } from "@/composables/useKeyboardShortcuts.js";
   import { useHeadInjection } from "@/composables/useHeadInjection.js";
   import { useSourcePreviewNav } from "@/composables/useSourcePreviewNav.js";
   import { useScrollHistory } from "@/composables/useScrollHistory.js";
-  import { annotationsEnabled } from "@/config/features.js";
-  import { IconMessageFilled } from "@/components/base/iconRegistry.js";
-  import useClosable from "@/composables/useClosable.js";
   import ReaderTopbar from "./ReaderTopbar.vue";
   import Dock from "./Dock.vue";
   import Editor from "./Editor.vue";
   import ManuscriptPresence from "./ManuscriptPresence.vue";
   import TopbarSearch from "./TopbarSearch.vue";
-  import DockableAnnotations from "./DockableAnnotations.vue";
 
   const props = defineProps({
     showEditor: { type: Boolean, default: false },
@@ -68,40 +62,7 @@
   provide("documentUri", documentUri);
   provide("awaitIndexReady", awaitIndexReady);
 
-  // Search-matched annotation IDs and query — TopbarSearch writes, DockableAnnotations reads
-  const searchMatchedAnnotationIds = shallowRef(new Set());
-  const searchCurrentMarginaliaId = ref(null);
-  const searchQueryForMarginalia = ref("");
-  provide("searchMatchedAnnotationIds", searchMatchedAnnotationIds);
-  provide("searchCurrentMarginaliaId", searchCurrentMarginaliaId);
-  provide("searchQueryForMarginalia", searchQueryForMarginalia);
-
-  // Expose some of the geometry
   const innerRef = useTemplateRef("inner-right-ref");
-  const midColRef = useTemplateRef("middle-column-ref");
-  const rgtColRef = useTemplateRef("right-column-ref");
-  const mainDockRef = useTemplateRef("main-dock-ref");
-  const overlayToggleRef = useTemplateRef("overlay-toggle-ref");
-  const columnSizes = reactive({
-    middle: { width: 0, height: 0 },
-    right: { width: 0, height: 0 },
-    inner: { width: 0, height: 0 },
-  });
-  const { width: midColW, height: midColH } = useElementSize(midColRef);
-  const { width: rgtColW, height: rgtColH } = useElementSize(rgtColRef);
-  // The manuscript column is as wide as RSM's Reading width, which the Width
-  // tile in the settings drawer changes, so its width is measured.
-  const { width: mainDockW } = useElementSize(mainDockRef);
-  const { width: innerW, height: innerH } = useElementSize(innerRef);
-  watchEffect(() => {
-    columnSizes.middle.width = midColW.value;
-    columnSizes.middle.height = midColH.value;
-    columnSizes.right.width = rgtColW.value;
-    columnSizes.right.height = rgtColH.value;
-    columnSizes.inner.width = innerW.value;
-    columnSizes.inner.height = innerH.value;
-  });
-  provide("columnSizes", columnSizes);
 
   // RSM's Back pill calls history.back(), and a browser restores only the scroll
   // position of the window on Back, not the position of this element.
@@ -431,94 +392,9 @@
   const mobileMode = inject("mobileMode");
   const focusMode = inject("focusMode");
   const drawerOpen = inject("drawerOpen");
-  const annotations = inject("annotations", ref([]));
-  const activeAnnotationId = inject("activeAnnotationId", ref(null));
-  const hasAnnotations = computed(() => {
-    if (!annotationsEnabled) return false;
-    const list = isRef(annotations) ? annotations.value : annotations;
-    return list && list.length > 0;
-  });
-  // Available width for annotation cards: space from manuscript right edge to container clip edge
-  const rightColumnMaxWidth = computed(() => {
-    const midW = columnSizes.middle.width;
-    const manuscriptW = mainDockW.value || Math.min(720, midW);
-    const spare = midW - manuscriptW;
-    // When editor is open, manuscript is left-aligned so all spare space is on the right
-    // When editor is closed, manuscript is centered so only half the spare is on the right
-    const rightMargin = props.showEditor ? spare : spare / 2;
-    return `${Math.max(rightMargin, 0)}px`;
-  });
-  const showAnnotationCards = computed(() => {
-    const midW = columnSizes.middle.width;
-    if (midW === 0) return true; // Not yet measured
-    const manuscriptW = mainDockW.value || Math.min(720, midW);
-    const spare = midW - manuscriptW;
-    const rightMargin = props.showEditor ? spare : spare / 2;
-    return rightMargin >= 192;
-  });
-
-  // With the editor closed and no comments, the preview has no card, and RSM's
-  // own layout covers the whole preview. Comments sit right of the card, so
-  // with comments the card stays.
-  const fullPage = computed(
-    () => !mobileMode.value && !(props.showEditor && !focusMode.value) && !hasAnnotations.value
-  );
-
-  // Overlay panel for annotations at narrow viewports
-  const annotationOverlayOpen = ref(false);
-  const annotationCount = computed(() => {
-    const list = isRef(annotations) ? annotations.value : annotations;
-    return list?.length ?? 0;
-  });
-
-  watch(showAnnotationCards, (visible) => {
-    if (visible) annotationOverlayOpen.value = false;
-  });
-
-  watch(activeAnnotationId, (id) => {
-    if (id !== null && (!showAnnotationCards.value || focusMode.value)) {
-      annotationOverlayOpen.value = true;
-    }
-  });
-
-  // Auto-open annotation overlay when marginalia search finds matches
-  watch(searchMatchedAnnotationIds, (ids) => {
-    if (ids.size > 0 && (!showAnnotationCards.value || focusMode.value)) {
-      annotationOverlayOpen.value = true;
-    }
-  });
-
-  // Clear marginalia highlights when search panel closes
-  watch(
-    () => props.showSearch,
-    (open) => {
-      if (!open) {
-        searchMatchedAnnotationIds.value = new Set();
-        searchCurrentMarginaliaId.value = null;
-        searchQueryForMarginalia.value = "";
-      }
-    }
-  );
-
-  const { activate: activateOverlayClosable, deactivate: deactivateOverlayClosable } = useClosable({
-    onClose: () => (annotationOverlayOpen.value = false),
-    closeOnEsc: true,
-    closeOnOutsideClick: false,
-    autoActivate: false,
-  });
-
-  const overlayPanelRef = useTemplateRef("overlay-panel-ref");
-
-  watch(annotationOverlayOpen, async (open) => {
-    if (open) {
-      activateOverlayClosable();
-      await nextTick();
-      overlayPanelRef.value?.focus();
-    } else {
-      deactivateOverlayClosable();
-      overlayToggleRef.value?.focus();
-    }
-  });
+  // With the editor closed, the preview has no card, and RSM's own layout
+  // covers the whole preview.
+  const fullPage = computed(() => !mobileMode.value && !(props.showEditor && !focusMode.value));
 </script>
 
 <template>
@@ -542,7 +418,7 @@
           :class="{ 'full-page': fullPage }"
         >
           <div ref="inner-right-ref" data-testid="manuscript-container" class="inner right">
-            <div ref="middle-column-ref" class="middle-column">
+            <div class="middle-column">
               <Dock class="dock middle top">
                 <ReaderTopbar
                   :revealed="!isMainTitleVisible"
@@ -555,7 +431,7 @@
                   </template>
                 </ReaderTopbar>
               </Dock>
-              <Dock ref="main-dock-ref" class="dock middle main">
+              <Dock class="dock middle main">
                 <ManuscriptWrapper
                   v-if="file.html && contentLoaded && (!mobileMode || (mobileMode && !showEditor))"
                   ref="manuscript-ref"
@@ -565,60 +441,15 @@
                   :keys="true"
                   :show-footer="true"
                   :scroller="innerRef"
+                  stored-highlights
                 />
                 <ManuscriptPresence
                   v-if="file.html && contentLoaded && (!mobileMode || (mobileMode && !showEditor))"
                 />
-                <div
-                  v-if="hasAnnotations && !mobileMode && showAnnotationCards"
-                  ref="right-column-ref"
-                  class="right-column"
-                  :class="{ focus: focusMode }"
-                >
-                  <DockableAnnotations aligned />
-                </div>
               </Dock>
             </div>
           </div>
         </div>
-
-        <Transition name="overlay-slide">
-          <div
-            v-if="
-              annotationsEnabled && annotationOverlayOpen && (!showAnnotationCards || focusMode)
-            "
-            ref="overlay-panel-ref"
-            class="annotation-overlay"
-            role="complementary"
-            aria-label="Annotations panel"
-            tabindex="-1"
-          >
-            <Pane :closable="true" @close="annotationOverlayOpen = false">
-              <template #header>
-                <span class="overlay-header-title">
-                  <Icon name="MessageFilled" />
-                  <h3>Marginalia</h3>
-                </span>
-              </template>
-              <DockableAnnotations />
-            </Pane>
-          </div>
-        </Transition>
-
-        <button
-          v-if="hasAnnotations && !mobileMode && !showAnnotationCards"
-          ref="overlay-toggle-ref"
-          class="annotation-overlay-toggle"
-          :class="{ 'search-active': showSearch }"
-          :aria-label="
-            annotationOverlayOpen ? 'Hide annotations' : `Show ${annotationCount} annotations`
-          "
-          @click="annotationOverlayOpen = !annotationOverlayOpen"
-        >
-          <IconMessageFilled :size="16" />
-          <span class="toggle-count">{{ annotationCount }}</span>
-        </button>
-        <Tooltip :anchor="overlayToggleRef" content="Annotations" placement="left" />
       </div>
 
       <!-- <Drawer :class="{ focus: focusMode, mobile: mobileMode }" /> -->
@@ -772,11 +603,6 @@
     box-shadow: none;
   }
 
-  /* With the editor open and comments shown, the card sits at the left. */
-  .inner.left + .preview-frame:has(.right-column) {
-    --card-left: 16px;
-  }
-
   /* On a desktop, in RSM's phone layout, its bar is the bottom edge of the rounded card, 16px
      above the frame's bottom like the card, and a page coloured shadow below
      it hides the rest of the card, which scrolls on behind the bar. A view
@@ -852,21 +678,6 @@
     min-width: 0;
   }
 
-  .inner.right .right-column {
-    position: absolute;
-    left: 100%;
-    top: 0;
-    width: 280px;
-    max-width: v-bind(rightColumnMaxWidth);
-    overflow: hidden;
-    transition: opacity var(--transition-duration) ease;
-  }
-
-  .inner.right .right-column.focus {
-    opacity: 0;
-    pointer-events: none;
-  }
-
   .outer.mobile .inner.right .middle-column {
     width: 100%;
   }
@@ -923,17 +734,7 @@
     }
   }
 
-  /* When editor is open AND annotations visible, push manuscript left for card room */
-  .inner.left + .preview-frame .dock.main:has(.right-column) {
-    margin: 0;
-  }
-
-  .inner.left + .preview-frame .middle-column:has(.right-column) .dock.top.middle {
-    margin: 0;
-  }
-
-  /* When editor is open with no annotations, give editor more room */
-  .inner.left:has(+ .preview-frame:not(:has(.right-column))) {
+  .inner.left {
     max-width: 640px;
   }
 
@@ -966,90 +767,5 @@
 
   :deep(.manuscriptwrapper .hr:focus) {
     outline: none;
-  }
-
-  .annotation-overlay-toggle {
-    position: absolute;
-    top: 8px;
-    right: 38px;
-    z-index: 3;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 32px;
-    padding: 0 10px 0 8px;
-    border-radius: 8px;
-    border: var(--border-extrathin) solid var(--border-primary);
-    background: var(--surface-page);
-    color: var(--gray-700);
-    cursor: pointer;
-    transition:
-      var(--transition-bg-color),
-      var(--transition-bd-color),
-      box-shadow 0.15s ease;
-  }
-
-  .annotation-overlay-toggle.search-active {
-    top: 56px;
-  }
-
-  .annotation-overlay-toggle:hover {
-    background: var(--surface-hover);
-    box-shadow: var(--shadow-soft);
-    color: var(--gray-800);
-  }
-
-  .annotation-overlay-toggle:focus-visible {
-    outline: 2px solid var(--border-action);
-    outline-offset: 2px;
-  }
-
-  .toggle-count {
-    font-size: 12px;
-    font-weight: var(--weight-medium);
-    color: var(--gray-800);
-    line-height: 1;
-  }
-
-  .annotation-overlay {
-    position: fixed;
-    top: 8px;
-    right: calc(var(--chunk) / 2 + 0.125rem);
-    bottom: 8px;
-    width: 280px;
-    z-index: 999;
-    display: flex;
-    flex-direction: column;
-    box-shadow: var(--shadow-strong), var(--shadow-soft);
-    border-radius: 16px;
-    overflow: hidden;
-    outline: none;
-  }
-
-  .overlay-header-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .annotation-overlay :deep(.pane) {
-    height: 100%;
-    box-shadow: none;
-    background-color: var(--surface-page);
-  }
-
-  .annotation-overlay :deep(.annotations) {
-    padding: 8px 4px;
-  }
-
-  .overlay-slide-enter-active {
-    transition: transform 0.3s ease-out;
-  }
-  .overlay-slide-leave-active {
-    transition: transform 0.3s ease-in;
-  }
-  .overlay-slide-enter-from,
-  .overlay-slide-leave-to {
-    transform: translateX(100%);
   }
 </style>

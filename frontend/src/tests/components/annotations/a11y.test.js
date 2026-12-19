@@ -20,7 +20,6 @@ const canvasSource = readFileSync(
   resolve(__dirname, "../../../views/workspace/Canvas.vue"),
   "utf-8"
 );
-const canvasTemplate = canvasSource.match(/<template>([\s\S]*)<\/template>/)?.[1] ?? "";
 const canvasScript = canvasSource.match(/<script[^>]*>([\s\S]*)<\/script>/)?.[1] ?? "";
 
 const dockableSource = readFileSync(
@@ -108,36 +107,6 @@ describe("AnnotationMenu.vue — menu container role (std-zbdz)", () => {
 
   it("hl-menu has aria-label", () => {
     expect(menuTemplate).toMatch(/class="hl-menu"[\s\S]*?aria-label=/);
-  });
-});
-
-describe("Canvas.vue — overlay panel role (std-aa3y)", () => {
-  it("annotation-overlay has role attribute", () => {
-    expect(canvasTemplate).toMatch(/class="annotation-overlay"[\s\S]*?role=/);
-  });
-
-  it("annotation-overlay has aria-label", () => {
-    expect(canvasTemplate).toMatch(/class="annotation-overlay"[\s\S]*?aria-label=/);
-  });
-});
-
-describe("Canvas.vue — overlay focus management (std-czeu)", () => {
-  it("overlay panel has tabindex for programmatic focus", () => {
-    expect(canvasTemplate).toMatch(/class="annotation-overlay"[\s\S]*?tabindex="-1"/);
-  });
-
-  it("focus moves into overlay on open", () => {
-    expect(canvasScript).toMatch(/overlayPanelRef[\s\S]*?\.focus\(\)/);
-  });
-
-  it("focus returns to toggle on close", () => {
-    expect(canvasScript).toMatch(/overlayToggleRef[\s\S]*?\.focus\(\)/);
-  });
-});
-
-describe("Canvas.vue — toggle aria-label reflects state (std-zhy4)", () => {
-  it("aria-label switches between Show/Hide", () => {
-    expect(canvasTemplate).toMatch(/annotationOverlayOpen\s*\?\s*'Hide annotations'/);
   });
 });
 

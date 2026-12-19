@@ -55,6 +55,10 @@
      * @values "ContextMenu", "ButtonRow"
      */
     mode: { type: String, default: "ContextMenu" },
+    /** Whether the file is read-only */
+    readOnly: { type: Boolean, default: false },
+    /** Whether the user may switch read-only, which only the owner may */
+    canSetReadOnly: { type: Boolean, default: false },
   });
 
   /**
@@ -64,14 +68,22 @@
    * @event delete - Emitted when delete action is clicked
    * @event download - Emitted when HTML download is clicked
    * @event download-pdf - Emitted when PDF download is clicked
+   * @event set-read-only - Emitted with the new read-only state
    */
-  const emit_ = defineEmits(["rename", "duplicate", "delete", "download", "download-pdf"]);
-  const emit = (event) => {
+  const emit_ = defineEmits([
+    "rename",
+    "duplicate",
+    "delete",
+    "download",
+    "download-pdf",
+    "set-read-only",
+  ]);
+  const emit = (event, ...args) => {
     // Only try to toggle if the ref is available and has the toggle method
     if (menuRef.value && typeof menuRef.value.toggle === "function") {
       menuRef.value.toggle();
     }
-    emit_(event);
+    emit_(event, ...args);
   };
 
   const comp = computed(() => (props.mode === "ContextMenu" ? "ContextMenuItem" : "Button"));
@@ -124,6 +136,17 @@
         v-bind="childProps('Copy', 'Duplicate')"
         data-testid="file-menu-duplicate"
         @click.stop="emit('duplicate')"
+      />
+      <component
+        :is="comp"
+        v-if="canSetReadOnly"
+        v-bind="
+          readOnly
+            ? childProps('Pencil', 'Make editable')
+            : childProps('PencilOff', 'Make read-only')
+        "
+        data-testid="file-menu-read-only"
+        @click.stop="emit('set-read-only', !readOnly)"
       />
       <component
         :is="comp"

@@ -73,9 +73,6 @@ export default defineConfig({
     fileParallelism: false,
     env: {
       VITE_API_BASE_URL: process.env.VITE_API_BASE_URL || envVars.VITE_API_BASE_URL,
-      // Keep the annotation/collaboration feature ON in unit tests so existing
-      // suites keep exercising it; the flag defaults OFF in real deployments.
-      VITE_FEATURE_ANNOTATIONS: "true",
     },
     exclude: [
       "**/node_modules/**",

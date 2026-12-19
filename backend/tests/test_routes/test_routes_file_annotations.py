@@ -1,929 +1,293 @@
-"""Test annotation routes — CRUD, privacy filters, ownership rules, shared constraints."""
+"""Reader highlights (std-vmhn).
+
+A highlight is stored as an annotation row. anchor_data holds RSM's saved
+highlight: its id, two points (a block's source position and an offset) and the
+text. Highlights exist only in read-only files, and each person sees only their
+own.
+"""
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import text
 
 
-ANCHOR_DATA = {
-    "node_id": "para-1",
-    "element_id": "el-1",
-    "start_offset": 0,
-    "end_offset": 10,
+pytestmark = pytest.mark.asyncio
+
+ANCHOR = {
+    "id": "h1",
+    "start": {"src": "12", "offset": 0},
+    "end": {"src": "15", "offset": 4},
+    "text": "hello world",
+    "created": 1734567890000,
 }
 
 
-async def _create_file(client: AsyncClient, headers: dict, user_id: int) -> int:
+async def _create_file(client: AsyncClient, headers: dict, user_id: int, read_only=True) -> int:
     resp = await client.post(
-        "/files",
-        headers=headers,
-        json={"title": "Test", "owner_id": user_id, "source": "content"},
+        "/files", headers=headers, json={"title": "Test", "owner_id": user_id, "source": "content"}
     )
     assert resp.status_code == 200
-    return resp.json()["id"]
+    fid = resp.json()["id"]
+    if read_only:
+        resp = await client.put(f"/files/{fid}/read-only", headers=headers, json={"read_only": True})
+        assert resp.status_code == 200
+    return fid
 
 
-async def _share_file(
-    client: AsyncClient, headers: dict, file_id: int, user_id: int, role: str = "COMMENTER"
-) -> None:
+async def _share(client: AsyncClient, headers: dict, file_id: int, user_id: int, role="COMMENTER"):
     resp = await client.post(
-        f"/files/{file_id}/permissions",
-        headers=headers,
-        json={"user_id": user_id, "role": role},
+        f"/files/{file_id}/permissions", headers=headers, json={"user_id": user_id, "role": role}
     )
     assert resp.status_code in (200, 201)
+    return resp
 
 
-async def _create_annotation(
-    client: AsyncClient,
-    headers: dict,
-    file_id: int,
-    *,
-    color: str = "purple",
-    visibility: str = "private",
-    selected_text: str = "hello",
-) -> dict:
-    resp = await client.post(
-        "/annotations/",
-        headers=headers,
-        json={
-            "file_id": file_id,
-            "color": color,
-            "anchor_data": ANCHOR_DATA,
-            "selected_text": selected_text,
-            "visibility": visibility,
-        },
-    )
-    assert resp.status_code == 201
-    return resp.json()
+async def _create(client: AsyncClient, headers: dict, file_id: int, **over):
+    body = {"file_id": file_id, "color": "yellow", "anchor_data": ANCHOR, "selected_text": "hello world"}
+    body.update(over)
+    return await client.post("/annotations/", headers=headers, json=body)
+
+
+async def _list(client: AsyncClient, headers: dict, file_id: int):
+    return await client.get(f"/annotations/?file_id={file_id}", headers=headers)
+
+
+@pytest.fixture
+def owner(authenticated_user):
+    return authenticated_user["user_id"], {"Authorization": f"Bearer {authenticated_user['token']}"}
+
+
+@pytest.fixture
+def other(second_authenticated_user):
+    return second_authenticated_user["user_id"], {
+        "Authorization": f"Bearer {second_authenticated_user['token']}"
+    }
 
 
 # ---------------------------------------------------------------------------
 # Auth
-# ---------------------------------------------------------------------------
 
 
-async def test_create_annotation_without_auth(client: AsyncClient):
-    response = await client.post("/annotations/", json={})
-    assert response.status_code == 401
+async def test_create_without_auth(client: AsyncClient):
+    assert (await client.post("/annotations/", json={})).status_code == 401
 
 
-async def test_list_annotations_without_auth(client: AsyncClient):
-    response = await client.get("/annotations/")
-    assert response.status_code == 401
+async def test_list_without_auth(client: AsyncClient):
+    assert (await client.get("/annotations/?file_id=1")).status_code == 401
 
 
 # ---------------------------------------------------------------------------
 # Create
-# ---------------------------------------------------------------------------
 
 
-async def test_create_annotation(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    assert ann["file_id"] == file_id
-    assert ann["color"] == "purple"
-    assert ann["visibility"] == "private"
-    assert ann["selected_text"] == "hello"
-    assert ann["owner_id"] == authenticated_user["user_id"]
-    assert ann["messages"] == []
-
-
-async def test_create_shared_annotation(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id, visibility="shared")
-    assert ann["visibility"] == "shared"
-
-
-# ---------------------------------------------------------------------------
-# List (privacy filter)
-# ---------------------------------------------------------------------------
-
-
-async def test_list_annotations_returns_own_private(
-    client: AsyncClient, authenticated_user
-):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    await _create_annotation(client, headers, file_id)
-
-    resp = await client.get("/annotations/", headers=headers, params={"file_id": file_id})
-    assert resp.status_code == 200
-    assert len(resp.json()) == 1
-
-
-async def test_list_annotations_hides_other_users_private(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    """User2 cannot see user1's private annotations."""
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    await _create_annotation(client, h1, file_id)
-
-    resp = await client.get("/annotations/", headers=h2, params={"file_id": file_id})
-    assert resp.status_code == 200
-    assert len(resp.json()) == 0
-
-
-async def test_list_annotations_shows_shared_to_others(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    """User2 can see user1's shared annotations."""
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    await _create_annotation(client, h1, file_id, visibility="shared")
-
-    resp = await client.get("/annotations/", headers=h2, params={"file_id": file_id})
-    assert resp.status_code == 200
-    assert len(resp.json()) == 1
-
-
-async def test_list_annotations_empty(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-
-    resp = await client.get("/annotations/", headers=headers, params={"file_id": file_id})
-    assert resp.status_code == 200
-    assert resp.json() == []
-
-
-# ---------------------------------------------------------------------------
-# Get single
-# ---------------------------------------------------------------------------
-
-
-async def test_get_annotation(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    resp = await client.get(f"/annotations/{ann['id']}", headers=headers)
-    assert resp.status_code == 200
-    assert resp.json()["id"] == ann["id"]
-
-
-async def test_get_annotation_not_found(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    resp = await client.get("/annotations/99999", headers=headers)
-    assert resp.status_code == 404
-
-
-async def test_get_other_users_private_annotation_returns_404(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    """Privacy filter on single-get: other user's private annotation → 404."""
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    ann = await _create_annotation(client, h1, file_id)
-
-    resp = await client.get(f"/annotations/{ann['id']}", headers=h2)
-    assert resp.status_code == 404
-
-
-async def test_get_shared_annotation_by_other_user(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    ann = await _create_annotation(client, h1, file_id, visibility="shared")
-
-    resp = await client.get(f"/annotations/{ann['id']}", headers=h2)
-    assert resp.status_code == 200
-
-
-# ---------------------------------------------------------------------------
-# Update
-# ---------------------------------------------------------------------------
-
-
-async def test_update_annotation_color(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    resp = await client.put(
-        f"/annotations/{ann['id']}", headers=headers, json={"color": "blue"}
-    )
-    assert resp.status_code == 200
-    assert resp.json()["color"] == "blue"
-
-
-async def test_update_annotation_not_owner(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    """Only the owner can update their annotation."""
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    ann = await _create_annotation(client, h1, file_id, visibility="shared")
-
-    resp = await client.put(
-        f"/annotations/{ann['id']}", headers=h2, json={"color": "red"}
-    )
-    assert resp.status_code == 403
-
-
-async def test_shared_annotation_cannot_be_made_private(
-    client: AsyncClient, authenticated_user
-):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id, visibility="shared")
-
-    resp = await client.put(
-        f"/annotations/{ann['id']}",
-        headers=headers,
-        json={"visibility": "private"},
-    )
-    assert resp.status_code == 400
-    assert "cannot be made private" in resp.json()["detail"]
-
-
-async def test_private_annotation_can_be_made_shared(
-    client: AsyncClient, authenticated_user
-):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    resp = await client.put(
-        f"/annotations/{ann['id']}",
-        headers=headers,
-        json={"visibility": "shared"},
-    )
-    assert resp.status_code == 200
-    assert resp.json()["visibility"] == "shared"
-
-
-async def test_update_nonexistent_annotation(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    resp = await client.put(
-        "/annotations/99999", headers=headers, json={"color": "red"}
-    )
-    assert resp.status_code == 404
-
-
-# ---------------------------------------------------------------------------
-# Delete
-# ---------------------------------------------------------------------------
-
-
-async def test_delete_own_annotation(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    resp = await client.delete(f"/annotations/{ann['id']}", headers=headers)
-    assert resp.status_code == 204
-
-    # Verify soft-deleted: not in list
-    list_resp = await client.get(
-        "/annotations/", headers=headers, params={"file_id": file_id}
-    )
-    assert len(list_resp.json()) == 0
-
-
-async def test_resolve_own_annotation_hides_but_keeps(
-    client: AsyncClient, authenticated_user
-):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    resp = await client.post(f"/annotations/{ann['id']}/resolve", headers=headers)
-    assert resp.status_code == 204
-
-    # Hidden from the default list
-    default = await client.get(
-        "/annotations/", headers=headers, params={"file_id": file_id}
-    )
-    assert len(default.json()) == 0
-
-    # Kept and retrievable with include_resolved, resolved_at and resolved_by set,
-    # and not marked deleted
-    included = await client.get(
-        "/annotations/",
-        headers=headers,
-        params={"file_id": file_id, "include_resolved": True},
-    )
-    rows = included.json()
-    assert len(rows) == 1
-    assert rows[0]["resolved_at"] is not None
-    assert rows[0]["resolved_by"] == authenticated_user["user_id"]
-    assert rows[0]["deleted_at"] is None
-
-
-async def test_resolve_annotation_not_owner(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    ann = await _create_annotation(client, h1, file_id, visibility="shared")
-
-    # A collaborator who is neither the annotation owner nor the file owner
-    # cannot resolve it
-    resp = await client.post(f"/annotations/{ann['id']}/resolve", headers=h2)
-    assert resp.status_code == 403
-
-
-async def test_file_owner_can_resolve_shared_annotation(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    ann = await _create_annotation(client, h2, file_id, visibility="shared")
-
-    # File owner resolves a shared annotation created by the collaborator
-    resp = await client.post(f"/annotations/{ann['id']}/resolve", headers=h1)
-    assert resp.status_code == 204
-
-
-async def test_delete_annotation_not_owner(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    ann = await _create_annotation(client, h1, file_id, visibility="shared")
-
-    resp = await client.delete(f"/annotations/{ann['id']}", headers=h2)
-    assert resp.status_code == 403
-
-
-async def test_file_owner_can_delete_shared_annotation(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    """File owner (MANAGE permission) can delete any shared annotation."""
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    # User2 creates a shared annotation on user1's file
-    ann = await _create_annotation(client, h2, file_id, visibility="shared")
-
-    # User1 (file owner) deletes it
-    resp = await client.delete(f"/annotations/{ann['id']}", headers=h1)
-    assert resp.status_code == 204
-
-
-async def test_shared_annotation_with_notes_only_file_owner_deletes(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    """Shared annotation with notes: annotation owner cannot delete, file owner can."""
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    ann = await _create_annotation(client, h2, file_id, visibility="shared")
-
-    # Add a message/note
-    msg_resp = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=h2,
-        json={"content": "A note"},
-    )
-    assert msg_resp.status_code == 201
-
-    # Annotation owner (user2) cannot delete because shared + has notes
-    resp = await client.delete(f"/annotations/{ann['id']}", headers=h2)
-    assert resp.status_code == 403
-    assert "file owner" in resp.json()["detail"]
-
-    # File owner (user1) can delete
-    resp = await client.delete(f"/annotations/{ann['id']}", headers=h1)
-    assert resp.status_code == 204
-
-
-async def test_delete_nonexistent_annotation(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    resp = await client.delete("/annotations/99999", headers=headers)
-    assert resp.status_code == 404
-
-
-async def test_deleted_annotation_excluded_from_list(
-    client: AsyncClient, authenticated_user
-):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    await client.delete(f"/annotations/{ann['id']}", headers=headers)
-
-    resp = await client.get("/annotations/", headers=headers, params={"file_id": file_id})
-    assert len(resp.json()) == 0
-
-    # include_deleted=true shows it
-    resp = await client.get(
-        "/annotations/",
-        headers=headers,
-        params={"file_id": file_id, "include_deleted": True},
-    )
-    assert len(resp.json()) == 1
-
-
-# ---------------------------------------------------------------------------
-# Messages (notes) CRUD
-# ---------------------------------------------------------------------------
-
-
-async def test_create_message(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    resp = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "First note"},
-    )
+async def test_create_a_highlight(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    resp = await _create(client, h, fid, color="green")
     assert resp.status_code == 201
-    data = resp.json()
-    assert data["content"] == "First note"
-    assert data["annotation_id"] == ann["id"]
+    got = resp.json()
+    assert got["file_id"] == fid
+    assert got["owner_id"] == uid
+    assert got["color"] == "green"
+    assert got["anchor_data"] == ANCHOR
+    assert got["selected_text"] == "hello world"
+    assert isinstance(got["id"], int)
+    assert set(got) == {"id", "file_id", "owner_id", "color", "anchor_data", "selected_text", "created_at"}
 
 
-async def test_private_annotation_single_note_limit(
-    client: AsyncClient, authenticated_user
-):
-    """Private annotations allow only one note."""
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    resp1 = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "Note 1"},
-    )
-    assert resp1.status_code == 201
-
-    resp2 = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "Note 2"},
-    )
-    assert resp2.status_code == 400
-    assert "already has a note" in resp2.json()["detail"]
+@pytest.mark.parametrize("color", ["yellow", "green", "blue", "pink", "purple"])
+async def test_every_rsm_color_is_accepted(client: AsyncClient, owner, color):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    assert (await _create(client, h, fid, color=color)).status_code == 201
 
 
-async def test_private_annotation_note_limit_after_delete_and_recreate(
-    client: AsyncClient, authenticated_user
-):
-    """After deleting a note, a new one can be created (soft-delete aware)."""
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    resp1 = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "Original note"},
-    )
-    assert resp1.status_code == 201
-    msg_id = resp1.json()["id"]
-
-    delete_resp = await client.delete(
-        f"/annotations/messages/{msg_id}", headers=headers
-    )
-    assert delete_resp.status_code == 204
-
-    resp2 = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "Replacement note"},
-    )
-    assert resp2.status_code == 201
+@pytest.mark.parametrize("color", ["orange", "red", "", "YELLOW"])
+async def test_other_colors_are_refused(client: AsyncClient, owner, color):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    assert (await _create(client, h, fid, color=color)).status_code == 422
 
 
-async def test_shared_annotation_multiple_notes(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    """Shared annotations allow unlimited notes (thread)."""
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    ann = await _create_annotation(client, h1, file_id, visibility="shared")
-
-    resp1 = await client.post(
-        f"/annotations/{ann['id']}/messages", headers=h1, json={"content": "Msg 1"}
-    )
-    assert resp1.status_code == 201
-
-    resp2 = await client.post(
-        f"/annotations/{ann['id']}/messages", headers=h2, json={"content": "Msg 2"}
-    )
-    assert resp2.status_code == 201
+@pytest.mark.parametrize(
+    "anchor",
+    [
+        {},
+        {**ANCHOR, "start": None},
+        {**ANCHOR, "start": {"src": 12, "offset": 0}},
+        {**ANCHOR, "end": {"src": "15", "offset": "4"}},
+        {**ANCHOR, "end": {"src": "15"}},
+        {**ANCHOR, "id": 3},
+        {**ANCHOR, "text": None},
+    ],
+)
+async def test_a_malformed_anchor_is_refused(client: AsyncClient, owner, anchor):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    assert (await _create(client, h, fid, anchor_data=anchor)).status_code == 422
 
 
-async def test_create_message_on_nonexistent_annotation(
-    client: AsyncClient, authenticated_user
-):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    resp = await client.post(
-        "/annotations/99999/messages",
-        headers=headers,
-        json={"content": "note"},
-    )
-    assert resp.status_code == 404
+async def test_highlights_exist_only_in_read_only_files(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid, read_only=False)
+    assert (await _create(client, h, fid)).status_code == 409
+    assert (await _list(client, h, fid)).json() == []
 
 
-async def test_list_messages(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id, visibility="shared")
-
-    await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "Note A"},
-    )
-    await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "Note B"},
-    )
-
-    resp = await client.get(f"/annotations/{ann['id']}/messages", headers=headers)
-    assert resp.status_code == 200
-    assert len(resp.json()) == 2
+async def test_a_viewer_can_highlight(client: AsyncClient, owner, other):
+    uid, h = owner
+    oid, oh = other
+    fid = await _create_file(client, h, uid)
+    await _share(client, h, fid, oid, "COMMENTER")
+    resp = await _create(client, oh, fid)
+    assert resp.status_code == 201
+    assert resp.json()["owner_id"] == oid
 
 
-async def test_get_single_message(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    msg = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "My note"},
-    )
-    msg_id = msg.json()["id"]
-
-    resp = await client.get(f"/annotations/messages/{msg_id}", headers=headers)
-    assert resp.status_code == 200
-    assert resp.json()["content"] == "My note"
-
-
-async def test_get_nonexistent_message(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    resp = await client.get("/annotations/messages/99999", headers=headers)
-    assert resp.status_code == 404
-
-
-async def test_update_own_message(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    msg = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "Original"},
-    )
-    msg_id = msg.json()["id"]
-
-    resp = await client.put(
-        f"/annotations/messages/{msg_id}",
-        headers=headers,
-        json={"content": "Updated"},
-    )
-    assert resp.status_code == 200
-    assert resp.json()["content"] == "Updated"
-
-
-async def test_update_other_users_message(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    ann = await _create_annotation(client, h1, file_id, visibility="shared")
-
-    msg = await client.post(
-        f"/annotations/{ann['id']}/messages", headers=h1, json={"content": "Mine"}
-    )
-    msg_id = msg.json()["id"]
-
-    resp = await client.put(
-        f"/annotations/messages/{msg_id}",
-        headers=h2,
-        json={"content": "Hijack"},
-    )
-    assert resp.status_code == 403
-
-
-async def test_update_nonexistent_message(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    resp = await client.put(
-        "/annotations/messages/99999",
-        headers=headers,
-        json={"content": "x"},
-    )
-    assert resp.status_code == 404
-
-
-async def test_delete_own_message(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    msg = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "Temp note"},
-    )
-    msg_id = msg.json()["id"]
-
-    resp = await client.delete(f"/annotations/messages/{msg_id}", headers=headers)
-    assert resp.status_code == 204
-
-    # Message is soft-deleted — excluded from list
-    list_resp = await client.get(f"/annotations/{ann['id']}/messages", headers=headers)
-    assert len(list_resp.json()) == 0
-
-
-async def test_delete_other_users_message(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    ann = await _create_annotation(client, h1, file_id, visibility="shared")
-
-    msg = await client.post(
-        f"/annotations/{ann['id']}/messages", headers=h1, json={"content": "Mine"}
-    )
-    msg_id = msg.json()["id"]
-
-    resp = await client.delete(f"/annotations/messages/{msg_id}", headers=h2)
-    assert resp.status_code == 403
-
-
-async def test_delete_nonexistent_message(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    resp = await client.delete("/annotations/messages/99999", headers=headers)
-    assert resp.status_code == 404
-
-
-async def test_update_message_sets_updated_at(client: AsyncClient, authenticated_user):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
-
-    msg = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "Original"},
-    )
-    msg_data = msg.json()
-    assert msg_data["updated_at"] is None
-
-    resp = await client.put(
-        f"/annotations/messages/{msg_data['id']}",
-        headers=headers,
-        json={"content": "Edited"},
-    )
-    assert resp.status_code == 200
-    assert resp.json()["updated_at"] is not None
-    assert resp.json()["content"] == "Edited"
-
-
-async def test_delete_message_blocked_on_shared_annotation(
-    client: AsyncClient,
-    authenticated_user,
-):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id, visibility="shared")
-
-    msg = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "Shared comment"},
-    )
-    msg_id = msg.json()["id"]
-
-    resp = await client.delete(f"/annotations/messages/{msg_id}", headers=headers)
-    assert resp.status_code == 403
-    assert "shared" in resp.json()["detail"].lower()
-
-
-async def test_delete_message_allowed_on_private_annotation(
-    client: AsyncClient,
-    authenticated_user,
-):
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id, visibility="private")
-
-    msg = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "Private note"},
-    )
-    msg_id = msg.json()["id"]
-
-    resp = await client.delete(f"/annotations/messages/{msg_id}", headers=headers)
-    assert resp.status_code == 204
+async def test_a_stranger_cannot_highlight(client: AsyncClient, owner, other):
+    uid, h = owner
+    _, oh = other
+    fid = await _create_file(client, h, uid)
+    assert (await _create(client, oh, fid)).status_code == 403
 
 
 # ---------------------------------------------------------------------------
-# Message-read privacy (IDOR: another user's PRIVATE annotation notes)
+# List
+
+
+async def test_list_returns_own_highlights(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    a = (await _create(client, h, fid)).json()
+    b = (await _create(client, h, fid, color="blue")).json()
+    got = (await _list(client, h, fid)).json()
+    assert [x["id"] for x in got] == [a["id"], b["id"]]
+
+
+async def test_each_person_sees_only_their_own(client: AsyncClient, owner, other):
+    uid, h = owner
+    oid, oh = other
+    fid = await _create_file(client, h, uid)
+    await _share(client, h, fid, oid)
+    mine = (await _create(client, h, fid)).json()
+    theirs = (await _create(client, oh, fid)).json()
+    assert [x["id"] for x in (await _list(client, h, fid)).json()] == [mine["id"]]
+    assert [x["id"] for x in (await _list(client, oh, fid)).json()] == [theirs["id"]]
+
+
+async def test_list_is_per_file(client: AsyncClient, owner):
+    uid, h = owner
+    a = await _create_file(client, h, uid)
+    b = await _create_file(client, h, uid)
+    await _create(client, h, a)
+    assert (await _list(client, h, b)).json() == []
+
+
+async def test_a_stranger_cannot_list(client: AsyncClient, owner, other):
+    uid, h = owner
+    _, oh = other
+    fid = await _create_file(client, h, uid)
+    assert (await _list(client, oh, fid)).status_code == 403
+
+
 # ---------------------------------------------------------------------------
+# Recolor
 
 
-async def test_list_messages_of_other_users_private_annotation_returns_404(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    """User2 with file VIEW cannot read notes on user1's private annotation."""
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    ann = await _create_annotation(client, h1, file_id)  # private
-
-    msg_resp = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=h1,
-        json={"content": "Secret note"},
-    )
-    assert msg_resp.status_code == 201
-
-    resp = await client.get(f"/annotations/{ann['id']}/messages", headers=h2)
-    assert resp.status_code == 404
-
-
-async def test_list_messages_of_shared_annotation_readable_by_other_user(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    """User2 with file VIEW can still read notes on user1's shared annotation."""
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    ann = await _create_annotation(client, h1, file_id, visibility="shared")
-
-    msg_resp = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=h1,
-        json={"content": "Shared note"},
-    )
-    assert msg_resp.status_code == 201
-
-    resp = await client.get(f"/annotations/{ann['id']}/messages", headers=h2)
+async def test_recolor_own_highlight(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    hl = (await _create(client, h, fid)).json()
+    resp = await client.put(f"/annotations/{hl['id']}", headers=h, json={"color": "pink"})
     assert resp.status_code == 200
-    assert len(resp.json()) == 1
+    assert resp.json()["color"] == "pink"
+    assert (await _list(client, h, fid)).json()[0]["color"] == "pink"
 
 
-async def test_get_single_message_of_other_users_private_annotation_returns_404(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    """User2 with file VIEW cannot read a single note on user1's private annotation."""
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
+async def test_recolor_refuses_other_colors(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    hl = (await _create(client, h, fid)).json()
+    resp = await client.put(f"/annotations/{hl['id']}", headers=h, json={"color": "orange"})
+    assert resp.status_code == 422
 
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    ann = await _create_annotation(client, h1, file_id)  # private
 
-    msg_resp = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=h1,
-        json={"content": "Secret note"},
-    )
-    assert msg_resp.status_code == 201
-    msg_id = msg_resp.json()["id"]
-
-    resp = await client.get(f"/annotations/messages/{msg_id}", headers=h2)
+async def test_no_one_recolors_someone_elses_highlight(client: AsyncClient, owner, other):
+    uid, h = owner
+    oid, oh = other
+    fid = await _create_file(client, h, uid)
+    await _share(client, h, fid, oid)
+    theirs = (await _create(client, oh, fid)).json()
+    resp = await client.put(f"/annotations/{theirs['id']}", headers=h, json={"color": "pink"})
     assert resp.status_code == 404
+    assert (await _list(client, oh, fid)).json()[0]["color"] == "yellow"
 
 
-async def test_get_single_message_of_shared_annotation_readable_by_other_user(
-    client: AsyncClient,
-    authenticated_user,
-    second_authenticated_user,
-):
-    """User2 with file VIEW can still read a single note on user1's shared annotation."""
-    h1 = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    h2 = {"Authorization": f"Bearer {second_authenticated_user['token']}"}
-
-    file_id = await _create_file(client, h1, authenticated_user["user_id"])
-    await _share_file(client, h1, file_id, second_authenticated_user["user_id"])
-    ann = await _create_annotation(client, h1, file_id, visibility="shared")
-
-    msg_resp = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=h1,
-        json={"content": "Shared note"},
-    )
-    assert msg_resp.status_code == 201
-    msg_id = msg_resp.json()["id"]
-
-    resp = await client.get(f"/annotations/messages/{msg_id}", headers=h2)
-    assert resp.status_code == 200
-    assert resp.json()["content"] == "Shared note"
+async def test_recolor_a_missing_highlight(client: AsyncClient, owner):
+    _, h = owner
+    assert (await client.put("/annotations/99999", headers=h, json={"color": "pink"})).status_code == 404
 
 
-async def test_get_single_message_with_missing_annotation_returns_404(
-    client: AsyncClient,
-    authenticated_user,
-    db_session,
-    is_postgresql,
-):
-    """An orphaned message (parent annotation gone) must not leak to anyone.
+# ---------------------------------------------------------------------------
+# Remove
 
-    Hard-deletes the parent annotation row to simulate a message whose
-    annotation is missing. PostgreSQL enforces the FK, so this cannot be
-    reproduced there; the endpoint fix is exercised on SQLite (local).
-    """
-    if is_postgresql:
-        pytest.skip(
-            "FK enforcement prevents hard-deleting a referenced annotation on PostgreSQL"
-        )
 
-    headers = {"Authorization": f"Bearer {authenticated_user['token']}"}
-    file_id = await _create_file(client, headers, authenticated_user["user_id"])
-    ann = await _create_annotation(client, headers, file_id)
+async def test_remove_own_highlight(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    hl = (await _create(client, h, fid)).json()
+    assert (await client.delete(f"/annotations/{hl['id']}", headers=h)).status_code == 204
+    assert (await _list(client, h, fid)).json() == []
 
-    msg_resp = await client.post(
-        f"/annotations/{ann['id']}/messages",
-        headers=headers,
-        json={"content": "Note on soon-orphaned annotation"},
-    )
-    assert msg_resp.status_code == 201
-    msg_id = msg_resp.json()["id"]
 
-    # Hard-delete the parent annotation row, orphaning the message.
-    await db_session.execute(
-        text("DELETE FROM annotation WHERE id = :id"), {"id": ann["id"]}
-    )
-    await db_session.commit()
+async def test_no_one_removes_someone_elses_highlight(client: AsyncClient, owner, other):
+    uid, h = owner
+    oid, oh = other
+    fid = await _create_file(client, h, uid)
+    await _share(client, h, fid, oid)
+    theirs = (await _create(client, oh, fid)).json()
+    assert (await client.delete(f"/annotations/{theirs['id']}", headers=h)).status_code == 404
+    assert len((await _list(client, oh, fid)).json()) == 1
 
-    resp = await client.get(f"/annotations/messages/{msg_id}", headers=headers)
-    assert resp.status_code == 404
+
+async def test_remove_a_missing_highlight(client: AsyncClient, owner):
+    _, h = owner
+    assert (await client.delete("/annotations/99999", headers=h)).status_code == 404
+
+
+async def test_removing_twice_is_not_found(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    hl = (await _create(client, h, fid)).json()
+    await client.delete(f"/annotations/{hl['id']}", headers=h)
+    assert (await client.delete(f"/annotations/{hl['id']}", headers=h)).status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# People removed from a file
+
+
+async def test_a_removed_person_keeps_their_highlights(client: AsyncClient, owner, other):
+    uid, h = owner
+    oid, oh = other
+    fid = await _create_file(client, h, uid)
+    perm = (await _share(client, h, fid, oid)).json()["id"]
+    theirs = (await _create(client, oh, fid)).json()
+    resp = await client.delete(f"/files/{fid}/permissions/{perm}", headers=h)
+    assert resp.status_code in (200, 204)
+    assert (await _list(client, oh, fid)).status_code == 403
+    await _share(client, h, fid, oid)
+    assert [x["id"] for x in (await _list(client, oh, fid)).json()] == [theirs["id"]]
+
+
+# ---------------------------------------------------------------------------
+# Removed routes
+
+
+async def test_the_comment_routes_are_gone(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    hl = (await _create(client, h, fid)).json()
+    assert (await client.post(f"/annotations/{hl['id']}/messages", headers=h, json={"content": "x"})).status_code in (404, 405)
+    assert (await client.get(f"/annotations/{hl['id']}/messages", headers=h)).status_code in (404, 405)
+    assert (await client.post(f"/annotations/{hl['id']}/resolve", headers=h)).status_code in (404, 405)
+    assert (await client.get("/annotations/messages/1", headers=h)).status_code in (404, 405, 422)

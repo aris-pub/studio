@@ -3,6 +3,7 @@
 import enum
 
 from sqlalchemy import (
+    Boolean,
     Column,
     DateTime,
     Enum,
@@ -16,7 +17,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.sql import func
+from sqlalchemy.sql import false, func
 
 from aris.models.base import Base
 
@@ -65,6 +66,8 @@ class File(Base):
         RSM source code.
     deleted_at : datetime
         Soft delete marker.
+    read_only : bool
+        Whether the source is locked. Readers can highlight a read-only file.
     owner_id : int
         Foreign key to User.
     version : int
@@ -108,6 +111,9 @@ class File(Base):
     # files predating this column: seeded once from `source`, then authoritative.
     ydoc_state = Column(LargeBinary, nullable=True)
     deleted_at = Column(DateTime(timezone=True), nullable=True)
+    # The owner's switch: when true, no one can change the source, and readers
+    # can highlight the paper (std-vmhn).
+    read_only = Column(Boolean, nullable=False, default=False, server_default=false())
     # Who soft-deleted this file. Attribution only, SET NULL on erasure (std-x4a4h9).
     deleted_by = Column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True

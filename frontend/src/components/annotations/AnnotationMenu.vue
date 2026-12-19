@@ -1,8 +1,6 @@
 <script setup>
-  import { ref, shallowRef, inject, computed, onMounted, onUnmounted, useTemplateRef, nextTick } from "vue";
+  import { ref, inject, onMounted, onUnmounted, useTemplateRef, nextTick } from "vue";
   import { useFloating, autoUpdate, offset, flip, shift } from "@floating-ui/vue";
-  import { extractAnchor } from "@/utils/anchorExtraction.js";
-  import { extractSourceAnchor } from "@/utils/sourceAnchor.js";
   import { SWATCH_COLORS } from "@/constants/annotationColors.js";
 
   const selfRef = useTemplateRef("selfRef");
@@ -13,8 +11,6 @@
   let anchorRect = null;
 
   const annotationActions = inject("annotationActions", null);
-  const ydoc = inject("ydoc", shallowRef(null));
-  const ytext = computed(() => ydoc.value?.getText("text") || null);
   const activeAnnotationId = inject("activeAnnotationId", ref(null));
 
   const getVirtualElementFromRect = (rect) => ({
@@ -69,14 +65,7 @@
       return;
     }
 
-    const manuscriptEl = getManuscriptEl();
-    const anchor = ytext.value
-      ? extractSourceAnchor(range, manuscriptEl, ytext.value)
-      : extractAnchor(range, manuscriptEl);
-    if (!anchor) {
-      clearSelection();
-      return;
-    }
+    const anchor = { selected_text: range.toString() };
 
     anchorRect = range.getBoundingClientRect();
     currentAnchor.value = anchor;
@@ -131,34 +120,6 @@
     }
   };
 
-  function getManuscriptEl() {
-    return (
-      document.querySelector('[data-testid="manuscript-viewer"]') ||
-      document.querySelector(".rsm-manuscript")
-    );
-  }
-
-  function buildAnchorData(anchor) {
-    return anchor.type === "yjs_relative"
-      ? {
-          type: anchor.type,
-          node_id: anchor.node_id,
-          element_id: anchor.element_id,
-          start_offset: anchor.start_offset,
-          end_offset: anchor.end_offset,
-          start_relative: anchor.start_relative,
-          end_relative: anchor.end_relative,
-          source_start: anchor.source_start,
-          source_end: anchor.source_end,
-        }
-      : {
-          node_id: anchor.node_id,
-          element_id: anchor.element_id,
-          start_offset: anchor.start_offset,
-          end_offset: anchor.end_offset,
-        };
-  }
-
   function onSwatchSelect(name) {
     selectedColor.value = name;
   }
@@ -180,7 +141,6 @@
     try {
       await annotationActions.createAnnotation({
         color: selectedColor.value,
-        anchorData: buildAnchorData(currentAnchor.value),
         selectedText: currentAnchor.value.selected_text,
       });
     } catch (err) {
@@ -195,7 +155,6 @@
       const annotation = await annotationActions.createAnnotation({
         color: selectedColor.value,
         visibility,
-        anchorData: buildAnchorData(currentAnchor.value),
         selectedText: currentAnchor.value.selected_text,
       });
       clearSelection();
@@ -268,14 +227,15 @@
       tabindex="-1"
       @mouseup.stop
     >
-      <div class="annotation-actions" :style="{ '--action-icon-color': `var(--${selectedColor}-700)`, '--action-icon-bg': `var(--${selectedColor}-100)` }" @mousedown.prevent>
-        <Button
-          kind="tertiary"
-          size="xs"
-          icon="Highlight"
-          text="Mark"
-          @click="onHighlight"
-        />
+      <div
+        class="annotation-actions"
+        :style="{
+          '--action-icon-color': `var(--${selectedColor}-700)`,
+          '--action-icon-bg': `var(--${selectedColor}-100)`,
+        }"
+        @mousedown.prevent
+      >
+        <Button kind="tertiary" size="xs" icon="Highlight" text="Mark" @click="onHighlight" />
         <Button
           kind="tertiary"
           size="xs"
@@ -292,7 +252,13 @@
         />
       </div>
 
-      <div class="swatches" role="radiogroup" aria-label="Highlight color" @mousedown.prevent @keydown="onSwatchKeydown">
+      <div
+        class="swatches"
+        role="radiogroup"
+        aria-label="Highlight color"
+        @mousedown.prevent
+        @keydown="onSwatchKeydown"
+      >
         <button
           v-for="(color, name) in SWATCH_COLORS"
           :key="name"
@@ -308,9 +274,10 @@
             class="swatch-circle"
             :style="{
               backgroundColor: color,
-              boxShadow: selectedColor === name
-                ? `0 0 0 2px var(--surface-page), 0 0 0 4px var(--${name}-500)`
-                : 'none'
+              boxShadow:
+                selectedColor === name
+                  ? `0 0 0 2px var(--surface-page), 0 0 0 4px var(--${name}-500)`
+                  : 'none',
             }"
           />
         </button>
@@ -353,7 +320,9 @@
       stroke-width: 2.25;
       background-color: var(--action-icon-bg);
       border-radius: 4px;
-      transition: color 0.15s ease, background-color 0.15s ease;
+      transition:
+        color 0.15s ease,
+        background-color 0.15s ease;
     }
   }
 
@@ -399,7 +368,9 @@
     border-radius: 6px;
     padding: 4px 8px;
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
 
     &:hover {
       background-color: var(--gray-100);

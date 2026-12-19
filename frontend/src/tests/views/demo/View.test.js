@@ -31,22 +31,6 @@ vi.mock("@/views/demo/demoData.js", () => ({
   },
   demoUser: { id: 1, name: "Demo User" },
   demoFileStore: { files: [] },
-  demoAnnotations: [
-    {
-      id: 1,
-      type: "comment",
-      content: "This is an excellent point about accessibility barriers in traditional publishing.",
-      user: { id: 1, name: "Demo User" },
-      created_at: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: 2,
-      type: "note",
-      content: "Consider adding more details about the technical implementation here.",
-      user: { id: 1, name: "Demo User" },
-      created_at: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
-    },
-  ],
   createDemoApi: () => ({
     post: mockPost,
     getUri: () => import.meta.env.VITE_API_BASE_URL,
@@ -103,7 +87,9 @@ describe("Demo View", () => {
 
       const banner = wrapper.find(".demo-banner");
       expect(banner.exists()).toBe(true);
-      expect(banner.text()).toContain("Demo Mode - Experience RSM Studio workspace with sample content");
+      expect(banner.text()).toContain(
+        "Demo Mode - Experience RSM Studio workspace with sample content"
+      );
 
       const backLink = wrapper.find(".demo-link");
       expect(backLink.exists()).toBe(true);
@@ -151,29 +137,6 @@ describe("Demo View", () => {
       expect(icon.exists()).toBe(true);
       // Now using Tabler icon instead of emoji
       expect(icon.classes()).toContain("tabler-icon");
-    });
-
-    it("provides demo annotations to Canvas component", async () => {
-      wrapper = mount(DemoView);
-      await nextTick();
-
-      // Wait for content to load
-      await vi.waitFor(() => {
-        return wrapper.vm.isContentLoaded;
-      });
-      await nextTick();
-
-      // Check that annotations are provided
-      const canvas = wrapper.find('[data-testid="demo-canvas"]');
-      expect(canvas.exists()).toBe(true);
-
-      // Verify annotations are passed through provide/inject
-      // The demo should have 2 sample annotations
-      const annotations = wrapper.vm.annotations;
-      expect(annotations).toBeDefined();
-      expect(annotations.length).toBe(2);
-      expect(annotations[0].type).toBe("comment");
-      expect(annotations[1].type).toBe("note");
     });
 
     it("should not have wrapper container around Canvas", async () => {
@@ -445,14 +408,6 @@ describe("Demo View", () => {
       expect(provided.user).toBeDefined();
       expect(provided.fileStore).toBeDefined();
       expect(provided.file).toBeDefined();
-    });
-
-    it("provides demo annotations", async () => {
-      wrapper = mount(DemoView);
-      await nextTick();
-
-      const provided = wrapper.vm.$.provides;
-      expect(provided.annotations).toBeDefined();
     });
 
     it("provides drawer and focus mode state", async () => {

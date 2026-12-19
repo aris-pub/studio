@@ -19,7 +19,6 @@ describe("PreferencesView", () => {
         autoCompileDelay: 1000,
         focusModeAutoHide: true,
         sidebarAutoCollapse: false,
-        drawerDefaultAnnotations: false,
         drawerDefaultMargins: false,
         drawerDefaultSettings: false,
         notificationPreference: "in-app",
@@ -45,7 +44,6 @@ describe("PreferencesView", () => {
         autoCompileDelay: 1000,
         focusModeAutoHide: true,
         sidebarAutoCollapse: false,
-        drawerDefaultAnnotations: false,
         drawerDefaultMargins: false,
         drawerDefaultSettings: false,
         notificationPreference: "in-app",
@@ -208,9 +206,8 @@ describe("PreferencesView", () => {
       const drawerCheckboxes = checkboxes.filter((checkbox) =>
         checkbox.props("id")?.includes("drawer")
       );
-      expect(drawerCheckboxes.length).toBe(3);
+      expect(drawerCheckboxes.length).toBe(2);
 
-      expect(wrapper.text()).toContain("Open annotations drawer by default");
       expect(wrapper.text()).toContain("Open margins drawer by default");
       expect(wrapper.text()).toContain("Open settings drawer by default");
     });

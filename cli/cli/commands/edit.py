@@ -311,6 +311,13 @@ def edit(ctx: click.Context, source: str | None, patch: str | None, from_stdin: 
         sys.exit(1)
 
     try:
+        if api.get_file(file_id).get("read_only"):
+            msg = f"File {file_id} is read-only. Make an editable copy of it in Studio to change the source."
+            if as_json:
+                click.echo(json.dumps({"status": "error", "error": msg}))
+            else:
+                console.print(f"[red]✗ {msg}[/red]")
+            sys.exit(1)
         if patch:
             patch_text = open(patch).read()  # noqa: SIM115
             result = _run_patch(file_id, patch_text, api)

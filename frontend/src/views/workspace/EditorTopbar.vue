@@ -1,6 +1,10 @@
 <script setup>
   import { ref, inject, watch } from "vue";
   const emit = defineEmits(["compile", "upload", "sync-to-preview"]);
+  defineProps({
+    // A read-only file is never compiled from its source editor.
+    canCompile: { type: Boolean, default: true },
+  });
   const activeIndex = defineModel({ type: Number, required: true });
   const focusMode = inject("focusMode");
   const file = inject("file");
@@ -70,8 +74,13 @@
             aria-label="Scroll preview to cursor"
             @click="emit('sync-to-preview')"
           />
-          <Tooltip :anchor="syncBtnRef?.$el ?? null" content="Scroll preview to cursor" placement="bottom" />
+          <Tooltip
+            :anchor="syncBtnRef?.$el ?? null"
+            content="Scroll preview to cursor"
+            placement="bottom"
+          />
           <Button
+            v-if="canCompile"
             kind="primary"
             size="sm"
             :text="isCompiling ? '' : 'compile'"
@@ -186,7 +195,11 @@
   }
 
   @keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
   }
 </style>

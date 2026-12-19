@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.engine import Result
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import File, FileStatus, file_tags
+from ..models import Annotation, File, FileStatus, file_tags
 from .utils import extract_section, extract_title
 
 
@@ -111,6 +111,7 @@ async def create_file(
     title: str = "",
     abstract: str = "",
     db: Optional[AsyncSession] = None,
+    read_only: bool = False,
 ):
     """Create a new file with RSM source content.
 
@@ -126,6 +127,8 @@ async def create_file(
         Abstract/summary of the file content (default: empty string).
     db : AsyncSession, optional
         SQLAlchemy async database session.
+    read_only : bool, optional
+        Whether the file starts read-only (default: False).
 
     Returns
     -------
@@ -143,6 +146,7 @@ async def create_file(
         owner_id=owner_id,
         source=source,
         status=FileStatus.DRAFT,
+        read_only=read_only,
     )
     if db is None:
         raise ValueError("Database session is required")
@@ -226,6 +230,23 @@ async def update_file(
     return file
 
 
+async def set_read_only(file_id: int, read_only: bool, db: AsyncSession):
+    """Set a file's read-only switch.
+
+    Returns
+    -------
+    File or None
+        The updated file, or None if it doesn't exist.
+    """
+    file = await get_file(file_id, db)
+    if not file:
+        return None
+    file.read_only = read_only
+    await db.commit()
+    await db.refresh(file)
+    return file
+
+
 async def soft_delete_file(file_id: int, db: AsyncSession, deleted_by: int | None = None):
     """Soft delete a file by setting deleted_at timestamp.
 
@@ -257,7 +278,7 @@ async def soft_delete_file(file_id: int, db: AsyncSession, deleted_by: int | Non
     return {"message": f"File {file_id} soft deleted"}
 
 
-async def duplicate_file(file_id: int, owner_id: int, db: AsyncSession):
+async def duplicate_file(file_id: int, owner_id: int, db: AsyncSession, editable: bool = False):
     """Create a duplicate copy of an existing file with all its tags.
 
     Parameters
@@ -282,8 +303,12 @@ async def duplicate_file(file_id: int, owner_id: int, db: AsyncSession):
 
     Notes
     -----
-    Creates a copy with '(copy)' appended to the title and copies all
+    Creates a copy with '(Copy)' appended to the title and copies all
     associated tags. Sets last_edited_at to current time for the new file.
+    Unless editable is True, the copy keeps the original's read-only switch
+    and gets owner_id's own highlights. Other people's highlights are private
+    to them, and they are not on the copy. An editable copy has no highlights,
+    because highlights exist only in read-only files.
     """
     # Direct query for the raw stored title and abstract. get_file replaces the
     # title with the RSM-extracted one, and the copy must preserve exactly what
@@ -296,14 +321,34 @@ async def duplicate_file(file_id: int, owner_id: int, db: AsyncSession):
         raise ValueError("File not found")
 
     new_file = File(
-        title=f"{original.title} (copy)",
+        title=f"{original.title or 'Untitled'} (Copy)",
         abstract=original.abstract,
         source=original.source,
         owner_id=owner_id,
+        read_only=False if editable else original.read_only,
         last_edited_at=datetime.now(UTC),
     )
     db.add(new_file)
     await db.flush()
+
+    if new_file.read_only:
+        highlights = await db.execute(
+            select(Annotation).where(
+                Annotation.file_id == file_id,
+                Annotation.owner_id == owner_id,
+                Annotation.deleted_at.is_(None),
+            )
+        )
+        for h in highlights.scalars():
+            db.add(
+                Annotation(
+                    file_id=new_file.id,
+                    owner_id=owner_id,
+                    color=h.color,
+                    anchor_data=h.anchor_data,
+                    selected_text=h.selected_text,
+                )
+            )
 
     tag_ids: Any = (
         await db.execute(file_tags.select().where(file_tags.c.file_id == file_id))

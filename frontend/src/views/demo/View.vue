@@ -2,7 +2,7 @@
   import { ref, reactive, computed, provide, onMounted, inject } from "vue";
   import { useRoute } from "vue-router";
   import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts.js";
-  import { demoFile, demoUser, demoFileStore, demoAnnotations, createDemoApi } from "./demoData.js";
+  import { demoFile, demoUser, demoFileStore, createDemoApi } from "./demoData.js";
   import { File } from "@/models/File.js";
   import Sidebar from "@/views/workspace/Sidebar.vue";
   import Canvas from "@/views/workspace/Canvas.vue";
@@ -34,10 +34,6 @@
 
   // Track demo initialization state
   const isContentLoaded = ref(false);
-
-  // Demo annotations
-  const annotations = reactive(demoAnnotations);
-  provide("annotations", annotations);
 
   // Panel component management
   const showEditor = ref(false);

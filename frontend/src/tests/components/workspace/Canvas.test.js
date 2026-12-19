@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount } from "@vue/test-utils";
-import { ref, reactive } from "vue";
+import { ref } from "vue";
 import Canvas from "@/views/workspace/Canvas.vue";
 
 // Mock child components
@@ -35,14 +35,6 @@ vi.mock("@/views/workspace/DockableSearch.vue", () => ({
   },
 }));
 
-
-vi.mock("@/views/workspace/DockableAnnotations.vue", () => ({
-  default: {
-    name: "DockableAnnotations",
-    template: '<div data-testid="dockable-annotations-mock">DockableAnnotations</div>',
-  },
-}));
-
 vi.mock("@/components/manuscript/ManuscriptWrapper.vue", () => ({
   default: {
     name: "ManuscriptWrapper",
@@ -52,15 +44,7 @@ vi.mock("@/components/manuscript/ManuscriptWrapper.vue", () => ({
 }));
 
 // Mock composables
-const { useElementSize } = vi.hoisted(() => ({
-  useElementSize: vi.fn(() => ({
-    width: ref(1200),
-    height: ref(800),
-  })),
-}));
-
 vi.mock("@vueuse/core", () => ({
-  useElementSize,
   useScroll: vi.fn(() => ({
     y: ref(0),
   })),
@@ -109,22 +93,10 @@ describe("Canvas Layout", () => {
     mobileMode: ref(false),
     focusMode: ref(false),
     drawerOpen: ref(false),
-    annotations: reactive([
-      { id: 1, type: "comment", content: "Test comment" },
-      { id: 2, type: "note", content: "Test note" },
-    ]),
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
-    // Canvas measures the middle column, the right column, the manuscript
-    // column and the inner pane, in that order. The manuscript column is the
-    // Reading width, 720px here.
-    let sizeCall = 0;
-    vi.mocked(useElementSize).mockImplementation(() => {
-      sizeCall += 1;
-      return { width: ref(sizeCall % 4 === 3 ? 720 : 1200), height: ref(800) };
-    });
   });
 
   const createWrapper = (props = {}, provides = {}) => {
@@ -153,20 +125,8 @@ describe("Canvas Layout", () => {
       await wrapper.vm.$nextTick();
 
       const middleColumn = wrapper.find(".middle-column");
-      const rightColumn = wrapper.find(".right-column");
 
       expect(middleColumn.exists()).toBe(true);
-      expect(rightColumn.exists()).toBe(true);
-    });
-
-    it("should place DockableAnnotations in right column", async () => {
-      wrapper = createWrapper();
-      await wrapper.vm.$nextTick();
-
-      const rightColumn = wrapper.find(".right-column");
-      const annotations = rightColumn.find('[data-testid="dockable-annotations-mock"]');
-
-      expect(annotations.exists()).toBe(true);
     });
 
     it("wraps the scrolling preview in a frame that does not scroll", async () => {
@@ -180,16 +140,10 @@ describe("Canvas Layout", () => {
       expect(frame.find(":scope > .inner.right").exists()).toBe(true);
     });
 
-    it("drops the card when the editor is closed and there are no comments", async () => {
-      wrapper = createWrapper({ showEditor: false }, { annotations: ref([]) });
-      await wrapper.vm.$nextTick();
-      expect(wrapper.find(".preview-frame").classes()).toContain("full-page");
-    });
-
-    it("keeps the card when there are comments", async () => {
+    it("drops the card when the editor is closed", async () => {
       wrapper = createWrapper({ showEditor: false });
       await wrapper.vm.$nextTick();
-      expect(wrapper.find(".preview-frame").classes()).not.toContain("full-page");
+      expect(wrapper.find(".preview-frame").classes()).toContain("full-page");
     });
 
     it("keeps the card when the editor is open", async () => {
@@ -282,72 +236,6 @@ describe("Canvas Layout", () => {
       // This test should fail initially
       // Current implementation has width: calc(100% - 8px) which is problematic
       expect(computedStyle.width).not.toContain("calc(100% - 8px)");
-    });
-  });
-
-  describe("Column Space Distribution", () => {
-    it("should provide adequate space for all three columns", async () => {
-      // Mock a realistic viewport width
-      Object.defineProperty(window, "innerWidth", {
-        writable: true,
-        configurable: true,
-        value: 1200,
-      });
-
-      wrapper = createWrapper();
-      await wrapper.vm.$nextTick();
-
-      const innerRight = wrapper.find(".inner.right");
-      const middleColumn = wrapper.find(".middle-column");
-      const rightColumn = wrapper.find(".right-column");
-
-      // Verify structure exists
-      expect(innerRight.exists()).toBe(true);
-      expect(middleColumn.exists()).toBe(true);
-      expect(rightColumn.exists()).toBe(true);
-
-      // In a proper flex layout, all columns should have space
-      // This test documents the expected behavior
-    });
-  });
-
-  describe("Conditional Annotations Panel", () => {
-    it("should show right column when annotations are present", async () => {
-      wrapper = createWrapper();
-      await wrapper.vm.$nextTick();
-
-      const rightColumn = wrapper.find(".right-column");
-      const innerRight = wrapper.find(".inner.right");
-
-      expect(rightColumn.exists()).toBe(true);
-    });
-
-    it("should hide right column when no annotations", async () => {
-      wrapper = createWrapper(
-        {},
-        {
-          annotations: reactive([]),
-        }
-      );
-      await wrapper.vm.$nextTick();
-
-      const rightColumn = wrapper.find(".right-column");
-      const innerRight = wrapper.find(".inner.right");
-
-      expect(rightColumn.exists()).toBe(false);
-    });
-
-    it("should have middle column present when no annotations", async () => {
-      wrapper = createWrapper(
-        {},
-        {
-          annotations: reactive([]),
-        }
-      );
-      await wrapper.vm.$nextTick();
-
-      const middleColumn = wrapper.find(".middle-column");
-      expect(middleColumn.exists()).toBe(true);
     });
   });
 
@@ -457,28 +345,6 @@ describe("Canvas Layout", () => {
       expect(wrapper.exists()).toBe(true);
     });
 
-    it("should handle dynamic annotation changes", async () => {
-      const annotations = reactive([{ id: 1, type: "comment", content: "Test comment" }]);
-
-      wrapper = createWrapper({}, { annotations });
-      await wrapper.vm.$nextTick();
-
-      // Initially has annotations
-      expect(wrapper.find(".right-column").exists()).toBe(true);
-
-      // Remove all annotations
-      annotations.splice(0);
-      await wrapper.vm.$nextTick();
-
-      expect(wrapper.find(".right-column").exists()).toBe(false);
-
-      // Add annotations back
-      annotations.push({ id: 2, type: "note", content: "New note" });
-      await wrapper.vm.$nextTick();
-
-      expect(wrapper.find(".right-column").exists()).toBe(true);
-    });
-
     it("should handle empty or malformed file data", async () => {
       const emptyFile = { id: null, html: null };
 
@@ -515,24 +381,6 @@ describe("Canvas Layout", () => {
       // Layout should adapt to new size
       expect(wrapper.exists()).toBe(true);
     });
-
-    it("should handle container size constraints", async () => {
-      // Mock very small container
-      vi.mocked(useElementSize).mockReturnValue({
-        width: ref(200),
-        height: ref(150),
-      });
-
-      wrapper = createWrapper();
-      await wrapper.vm.$nextTick();
-
-      // Should handle constrained container gracefully
-      const innerRight = wrapper.find(".inner.right");
-      expect(innerRight.exists()).toBe(true);
-
-      // Layout should not overflow or break
-      expect(wrapper.exists()).toBe(true);
-    });
   });
 
   describe("Responsive Breakpoints", () => {
@@ -548,10 +396,8 @@ describe("Canvas Layout", () => {
 
       // At tablet size, layout should still be functional
       const middleColumn = wrapper.find(".middle-column");
-      const rightColumn = wrapper.find(".right-column");
 
       expect(middleColumn.exists()).toBe(true);
-      expect(rightColumn.exists()).toBe(true);
     });
 
     it("should handle desktop breakpoint", async () => {
@@ -566,10 +412,8 @@ describe("Canvas Layout", () => {
 
       // At desktop size, columns should have adequate space
       const middleColumn = wrapper.find(".middle-column");
-      const rightColumn = wrapper.find(".right-column");
 
       expect(middleColumn.exists()).toBe(true);
-      expect(rightColumn.exists()).toBe(true);
     });
 
     it("should handle large desktop breakpoint", async () => {
@@ -608,29 +452,6 @@ describe("Canvas Layout", () => {
       expect(wrapper.exists()).toBe(true);
       expect(wrapper.find(".outer").exists()).toBe(true);
     });
-
-    it("should handle high-frequency annotation updates", async () => {
-      const annotations = reactive([]);
-
-      wrapper = createWrapper({}, { annotations });
-      await wrapper.vm.$nextTick();
-
-      // Rapidly add/remove annotations
-      for (let i = 0; i < 20; i++) {
-        annotations.push({ id: i, type: "comment", content: `Comment ${i}` });
-        await wrapper.vm.$nextTick();
-
-        if (i % 2 === 0) {
-          annotations.splice(0, 1);
-          await wrapper.vm.$nextTick();
-        }
-      }
-
-      // Layout should remain stable
-      expect(wrapper.exists()).toBe(true);
-      const rightColumn = wrapper.find(".right-column");
-      expect(rightColumn.exists()).toBe(annotations.length > 0);
-    });
   });
 
   describe("Layout Accessibility", () => {
@@ -642,10 +463,8 @@ describe("Canvas Layout", () => {
       await wrapper.vm.$nextTick();
 
       const middleColumn = wrapper.find(".middle-column");
-      const rightColumn = wrapper.find(".right-column");
 
       expect(middleColumn.exists()).toBe(true);
-      expect(rightColumn.exists()).toBe(true);
     });
 
     it("should provide adequate touch targets on mobile", async () => {

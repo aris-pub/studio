@@ -153,12 +153,8 @@ class User(Base):
 
     owned_annotations = relationship(
         "Annotation",
-        foreign_keys="Annotation.owner_id",
         back_populates="owner",
         cascade="all, delete-orphan",
-    )
-    annotation_messages = relationship(
-        "AnnotationMessage", back_populates="owner", cascade="all, delete-orphan"
     )
     reactions = relationship(
         "Reaction", back_populates="owner", cascade="all, delete-orphan"
@@ -257,8 +253,6 @@ class UserSettings(Base):
         Whether to auto-hide UI elements in focus mode.
     sidebar_auto_collapse : bool
         Whether to auto-collapse sidebar.
-    drawer_default_annotations : bool
-        Default state for annotations drawer.
     drawer_default_margins : bool
         Default state for margins drawer.
     drawer_default_settings : bool
@@ -306,7 +300,6 @@ class UserSettings(Base):
     auto_save_interval = Column(Integer, nullable=False, default=30)
     focus_mode_auto_hide = Column(Boolean, nullable=False, default=True)
     sidebar_auto_collapse = Column(Boolean, nullable=False, default=False)
-    drawer_default_annotations = Column(Boolean, nullable=False, default=False)
     drawer_default_margins = Column(Boolean, nullable=False, default=False)
     drawer_default_settings = Column(Boolean, nullable=False, default=False)
     sound_notifications = Column(Boolean, nullable=False, default=True)

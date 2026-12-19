@@ -21,7 +21,6 @@ class UserSettingsBase(BaseModel):
     auto_save_interval: int = 30
     focus_mode_auto_hide: bool = True
     sidebar_auto_collapse: bool = False
-    drawer_default_annotations: bool = False
     drawer_default_margins: bool = False
     drawer_default_settings: bool = False
     sound_notifications: bool = True

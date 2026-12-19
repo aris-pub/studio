@@ -1,11 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import {
-  demoFile,
-  demoUser,
-  demoFileStore,
-  demoAnnotations,
-  createDemoApi,
-} from "@/views/demo/demoData.js";
+import { demoFile, demoUser, demoFileStore, createDemoApi } from "@/views/demo/demoData.js";
 
 // Mock fetch globally with proper Response objects
 const mockFetch = vi.fn().mockImplementation((url, _options) => {
@@ -131,13 +125,6 @@ describe("Demo Data Service", () => {
           expect(file).toHaveProperty("last_edited_at");
           expect(typeof file.title).toBe("string");
         });
-      });
-    });
-
-    describe("demoAnnotations", () => {
-      it("is an empty array (annotations removed for cleaner demo)", () => {
-        expect(Array.isArray(demoAnnotations)).toBe(true);
-        expect(demoAnnotations.length).toBe(0);
       });
     });
   });

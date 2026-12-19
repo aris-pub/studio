@@ -817,7 +817,6 @@ async def export_user_data(
                 "auto_save_interval": settings.auto_save_interval,
                 "focus_mode_auto_hide": settings.focus_mode_auto_hide,
                 "sidebar_auto_collapse": settings.sidebar_auto_collapse,
-                "drawer_default_annotations": settings.drawer_default_annotations,
                 "drawer_default_margins": settings.drawer_default_margins,
                 "drawer_default_settings": settings.drawer_default_settings,
                 "sound_notifications": settings.sound_notifications,

@@ -5,7 +5,6 @@
     computed,
     inject,
     provide,
-    onMounted,
     onBeforeUnmount,
     watch,
     watchEffect,
@@ -13,13 +12,7 @@
   import { useRoute, useRouter } from "vue-router";
   import { useLocalStorage } from "@vueuse/core";
   import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts.js";
-  import { useAnnotations } from "@/composables/useAnnotations.js";
   import { useCollabSession } from "@/composables/useCollabSession.js";
-  import { extractSourceAnchor } from "@/utils/sourceAnchor.js";
-  import { extractAnchor } from "@/utils/anchorExtraction.js";
-  import { toast } from "@/utils/toast.js";
-  import { useReactions } from "@/composables/useReactions.js";
-  import { annotationsEnabled } from "@/config/features.js";
   import { File } from "@/models/File.js";
   import Sidebar from "./Sidebar.vue";
   import Canvas from "./Canvas.vue";
@@ -114,7 +107,7 @@
   // The Y.js collaboration session is owned here at the view level, not inside the
   // editor panel, so it comes up whenever a file is open regardless of which panels
   // are showing (std-hvgpnr). The editor binds to the shared ytext/awareness when
-  // its panel mounts, and useAnnotations observes the shared ydoc for anchoring.
+  // its panel mounts.
   const collab = useCollabSession(fileId, { api, user });
   const ydoc = collab.ydoc;
   const ytext = collab.ytext;
@@ -129,63 +122,20 @@
   // retry function in a ref to keep that contract.
   provide("collabRetry", shallowRef(collab.retry));
 
+  // The collaboration token carries a role, and a read-only file gets one that
+  // cannot write, so connect again with a new token when the owner switches.
+  watch(
+    () => file.value?.readOnly,
+    (now, before) => {
+      if (before !== undefined && now !== undefined && now !== before) collab.retry();
+    }
+  );
+
   // Shared CodeMirror view — the editor panel writes it, VersionPreviewModal reads
   // it for restore. Owned here so a Sidebar sibling can read it, but it stays null
   // until the editor panel mounts.
   const cmView = shallowRef(null);
   provide("cmView", cmView);
-  const {
-    annotations,
-    loading: annotationsLoading,
-    fetchAnnotations,
-    createAnnotation,
-    updateAnnotation,
-    deleteAnnotation,
-    resolveAnnotation,
-    addNote,
-    updateNote,
-    deleteNote,
-    setYDoc,
-  } = useAnnotations(fileId, api);
-
-  watch(ydoc, (doc) => setYDoc(doc));
-  onBeforeUnmount(() => setYDoc(null));
-
-  const activeAnnotationId = ref(null);
-
-  const annotationActions = {
-    createAnnotation,
-    updateAnnotation,
-    deleteAnnotation,
-    resolveAnnotation,
-    addNote,
-    updateNote,
-    deleteNote,
-  };
-
-  const { reactions, fetchReactions, upsertReaction, deleteReaction } = useReactions(fileId, api);
-
-  const reactionActions = { upsertReaction, deleteReaction };
-
-  provide("annotations", annotations);
-  provide("annotationActions", annotationActions);
-  provide("activeAnnotationId", activeAnnotationId);
-  provide("reactions", reactions);
-  provide("reactionActions", reactionActions);
-
-  watch(
-    fileId,
-    (id) => {
-      // Annotations/reactions are hidden for the closed beta; skip the fetches
-      // entirely so no annotation/reaction data flows when the flag is off.
-      if (id && annotationsEnabled) {
-        fetchAnnotations();
-        fetchReactions();
-      }
-    },
-    { immediate: true }
-  );
-
   // Only redirect to 404 when fileStore is loaded but file is not found
   const router = useRouter();
   watch(
@@ -250,114 +200,6 @@
   useKeyboardShortcuts({
     "g,h": goHome,
     c: () => (focusMode.value = !focusMode.value),
-  });
-
-  // Annotation creation shortcuts (Cmd+Shift+H, Cmd+Alt+M, Cmd+Alt+C)
-  function getSelectionAnchor() {
-    const sel = window.getSelection();
-    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
-    const range = sel.getRangeAt(0);
-    if (!range || range.collapsed) return null;
-    const manuscriptEl =
-      document.querySelector('[data-testid="manuscript-viewer"]') ||
-      document.querySelector(".rsm-manuscript");
-    if (!manuscriptEl || !manuscriptEl.contains(range.commonAncestorContainer)) return null;
-    const ytext = ydoc.value?.getText("text");
-    const anchor = ytext
-      ? extractSourceAnchor(range, manuscriptEl, ytext)
-      : extractAnchor(range, manuscriptEl);
-    return anchor;
-  }
-
-  function buildAnchorData(anchor) {
-    return anchor.type === "yjs_relative"
-      ? {
-          type: anchor.type,
-          node_id: anchor.node_id,
-          element_id: anchor.element_id,
-          start_offset: anchor.start_offset,
-          end_offset: anchor.end_offset,
-          start_relative: anchor.start_relative,
-          end_relative: anchor.end_relative,
-          source_start: anchor.source_start,
-          source_end: anchor.source_end,
-        }
-      : {
-          node_id: anchor.node_id,
-          element_id: anchor.element_id,
-          start_offset: anchor.start_offset,
-          end_offset: anchor.end_offset,
-        };
-  }
-
-  async function handleAnnotationShortcut(e) {
-    const key = e.key.toLowerCase();
-    const isMod = e.metaKey || e.ctrlKey;
-
-    // Cmd+Shift+H — Mark (highlight only)
-    if (isMod && e.shiftKey && key === "h") {
-      e.preventDefault();
-      const anchor = getSelectionAnchor();
-      if (!anchor) return;
-      try {
-        await createAnnotation({
-          color: "purple",
-          anchorData: buildAnchorData(anchor),
-          selectedText: anchor.selected_text,
-        });
-        window.getSelection()?.removeAllRanges();
-      } catch (err) {
-        toast.error("Couldn't create highlight");
-      }
-      return;
-    }
-
-    // Cmd+Shift+M — Note (private)
-    if (isMod && e.shiftKey && key === "m") {
-      e.preventDefault();
-      const anchor = getSelectionAnchor();
-      if (!anchor) return;
-      try {
-        const annotation = await createAnnotation({
-          color: "purple",
-          visibility: "private",
-          anchorData: buildAnchorData(anchor),
-          selectedText: anchor.selected_text,
-        });
-        window.getSelection()?.removeAllRanges();
-        activeAnnotationId.value = annotation.id;
-      } catch (err) {
-        toast.error("Couldn't create note");
-      }
-      return;
-    }
-
-    // Cmd+Shift+K — Comment (shared)
-    if (isMod && e.shiftKey && key === "k") {
-      e.preventDefault();
-      const anchor = getSelectionAnchor();
-      if (!anchor) return;
-      try {
-        const annotation = await createAnnotation({
-          color: "purple",
-          visibility: "shared",
-          anchorData: buildAnchorData(anchor),
-          selectedText: anchor.selected_text,
-        });
-        window.getSelection()?.removeAllRanges();
-        activeAnnotationId.value = annotation.id;
-      } catch (err) {
-        toast.error("Couldn't create comment");
-      }
-      return;
-    }
-  }
-
-  onMounted(() => {
-    if (annotationsEnabled) document.addEventListener("keydown", handleAnnotationShortcut);
-  });
-  onBeforeUnmount(() => {
-    document.removeEventListener("keydown", handleAnnotationShortcut);
   });
 </script>
 

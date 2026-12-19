@@ -72,8 +72,8 @@ jobs:
           fi
 
           # Single transaction. Deleting the users rows cascades each account's
-          # owned content (files -> versions/assets/settings/permissions/
-          # annotations/messages) via the migration's ON DELETE CASCADE, while
+          # owned content (files -> versions/assets/permissions/annotations)
+          # via the migration's ON DELETE CASCADE, while
           # attribution-only references on other users' files are set NULL.
           # Profile pictures are referenced BY the users row, so they are removed
           # in the second statement once the referencing users are gone.

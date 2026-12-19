@@ -6,7 +6,6 @@ const dockableSrc = readFileSync(
   resolve(__dirname, "../../../views/workspace/DockableAnnotations.vue"),
   "utf-8"
 );
-const canvasSrc = readFileSync(resolve(__dirname, "../../../views/workspace/Canvas.vue"), "utf-8");
 
 describe("AnnotationCardPositioning — aligned prop (std-6at4)", () => {
   it("DockableAnnotations defines an `aligned` prop", () => {
@@ -31,21 +30,6 @@ describe("AnnotationCardPositioning — aligned prop (std-6at4)", () => {
 
   it("collision avoidance with MIN_GAP", () => {
     expect(dockableSrc).toMatch(/MIN_GAP|min.*gap/i);
-  });
-});
-
-describe("AnnotationCardPositioning — Canvas integration (std-6at4)", () => {
-  it("Canvas passes `aligned` to right-column DockableAnnotations", () => {
-    expect(canvasSrc).toMatch(/<DockableAnnotations\s[^>]*aligned/);
-  });
-
-  it("Canvas overlay DockableAnnotations does NOT have `aligned`", () => {
-    const overlayMatch = canvasSrc.match(
-      /annotation-overlay[\s\S]*?<DockableAnnotations\s*([^>]*)\/?>/
-    );
-    expect(overlayMatch).not.toBeNull();
-    const attrs = overlayMatch[1] || "";
-    expect(attrs).not.toMatch(/aligned/);
   });
 });
 

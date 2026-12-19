@@ -151,8 +151,6 @@ export const demoFileStore = {
   loadTags: () => Promise.resolve(),
 };
 
-export const demoAnnotations = [];
-
 // Mock API that returns demo data
 export const createDemoApi = () => ({
   get: async (url) => {

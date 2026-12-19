@@ -12,7 +12,6 @@ def camel_case_payload():
         "autoCompileDelay": 500,
         "focusModeAutoHide": False,
         "sidebarAutoCollapse": True,
-        "drawerDefaultAnnotations": True,
         "drawerDefaultMargins": True,
         "drawerDefaultSettings": True,
         "notificationPreference": "email",
@@ -103,7 +102,6 @@ class TestUserSettingsRoutes:
             "auto_compile_delay": 2000,
             "focus_mode_auto_hide": False,
             "sidebar_auto_collapse": True,
-            "drawer_default_annotations": True,
             "drawer_default_margins": False,
             "drawer_default_settings": True,
             "notification_preference": "both",
@@ -131,7 +129,6 @@ class TestUserSettingsRoutes:
         assert data["autoCompileDelay"] == 2000
         assert data["focusModeAutoHide"] is False
         assert data["sidebarAutoCollapse"] is True
-        assert data["drawerDefaultAnnotations"] is True
         assert data["drawerDefaultMargins"] is False
         assert data["drawerDefaultSettings"] is True
         assert data["notificationPreference"] == "both"

@@ -51,7 +51,6 @@
     autoCompileDelay: 1000,
     focusModeAutoHide: true,
     sidebarAutoCollapse: false,
-    drawerDefaultAnnotations: false,
     drawerDefaultMargins: false,
     drawerDefaultSettings: false,
     notificationPreference: "in-app",
@@ -200,12 +199,6 @@
         </div>
 
         <p class="setting-description">Set the default open/closed state for workspace drawers</p>
-
-        <div class="setting-item">
-          <Checkbox id="drawer-annotations" v-model="settings.drawerDefaultAnnotations">
-            Open annotations drawer by default
-          </Checkbox>
-        </div>
 
         <div class="setting-item">
           <Checkbox id="drawer-margins" v-model="settings.drawerDefaultMargins">

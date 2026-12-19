@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import (
     Annotation,
-    AnnotationMessage,
     File,
     FileAsset,
     FilePermission,
@@ -207,7 +206,6 @@ async def soft_delete_user(user_id: int, db: AsyncSession, deleted_by: int | Non
         update(Annotation).where(
             or_(Annotation.owner_id == user_id, Annotation.file_id.in_(owned_files))
         ),
-        update(AnnotationMessage).where(AnnotationMessage.owner_id == user_id),
         update(FilePermission).where(
             or_(FilePermission.user_id == user_id, FilePermission.file_id.in_(owned_files))
         ),
@@ -392,6 +390,7 @@ async def get_user_files(user_id: int, with_tags: bool, db: AsyncSession):
             "abstract": doc.abstract or "",
             "keywords": doc.keywords or "",
             "source": doc.source,
+            "read_only": doc.read_only,
             "last_edited_at": doc.last_edited_at,
             "role": roles[doc].value,
             "tags": tags.get(doc, []),
@@ -453,6 +452,7 @@ async def get_user_file(
         "id": doc.id,
         "title": title,
         "source": doc.source,
+        "read_only": doc.read_only,
         "last_edited_at": doc.last_edited_at,
         "tags": tags,
         "minimap": str(minimap),

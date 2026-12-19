@@ -1,20 +1,14 @@
 <script setup>
   import {
     ref,
-    shallowRef,
     watch,
     computed,
     inject,
-    provide,
     onBeforeMount,
-    onMounted,
-    onUnmounted,
+    onBeforeUnmount,
     useTemplateRef,
-    nextTick,
   } from "vue";
-  import { useHighlightRenderer } from "@/composables/useHighlightRenderer.js";
-  import { useReactionDots } from "@/composables/useReactionDots.js";
-  import { annotationsEnabled } from "@/config/features.js";
+  import { useStoredHighlights } from "@/composables/useStoredHighlights.js";
   import tooltipsterUrl from "tooltipster/dist/js/tooltipster.bundle.min.js?url";
 
   async function initializeTooltipster() {
@@ -37,10 +31,14 @@
     showFooter: { type: Boolean, default: false },
     // The element that scrolls the paper, for RSM's minimap.
     scroller: { type: Object, default: null },
+    // Whether this is the open file's paper, whose reader highlights Studio stores.
+    storedHighlights: { type: Boolean, default: false },
   });
   const emit = defineEmits(["mounted-at"]);
 
   const api = inject("api");
+  const file = inject("file", ref(null));
+  const highlights = useStoredHighlights(api, file);
 
   const onload = ref(null);
   let lastHtmlString = null;
@@ -83,10 +81,12 @@
 
       // Every version of the paper is set up by RSM as on a fresh page.
       mountPoint.innerHTML = props.htmlString;
+      const highlightOptions = props.storedHighlights ? await highlights.prepare(mountPoint) : {};
       await onload.value(mountPoint, {
         keys: props.keys,
         path: staticPath,
         scroller: props.scroller,
+        ...highlightOptions,
       });
 
       mountPoint.querySelectorAll("mjx-container[tabindex]").forEach((el) => {
@@ -99,11 +99,6 @@
       console.error("Render error:", err);
     } finally {
       executeRenderInProgress = false;
-      await nextTick();
-      if (annotationsEnabled) {
-        applyHighlights();
-        applyReactionDots();
-      }
     }
     // The watcher skips a change that arrives while a render is running, so
     // render the newest HTML now if it changed in the meantime.
@@ -112,34 +107,21 @@
 
   watch([onload, () => selfRef.value, () => props.htmlString], executeRender);
 
-  // Highlight rendering
-  const annotations = inject("annotations", ref([]));
-  const activeAnnotationId = inject("activeAnnotationId", ref(null));
-  const ydoc = inject("ydoc", shallowRef(null));
-  const { applyHighlights, setupClickHandler } = useHighlightRenderer(
-    annotations,
-    {
-      get value() {
-        return selfRef.value;
-      },
-    },
-    activeAnnotationId,
-    ydoc
-  );
-
-  const reactions = inject("reactions", ref([]));
-  const { applyReactionDots } = useReactionDots(reactions, {
-    get value() {
-      return annotationsEnabled ? selfRef.value : null;
-    },
+  // RSM reads the highlights once, when it sets up the page, so the page is
+  // set up again when another file opens or the owner switches read-only.
+  watch([() => file.value?.id, () => file.value?.readOnly], () => {
+    if (!props.storedHighlights) return;
+    highlights.reset();
+    lastHtmlString = null;
+    executeRender();
   });
 
-  let cleanupClickHandler = null;
-  onMounted(() => {
-    if (annotationsEnabled) cleanupClickHandler = setupClickHandler();
+  watch(mountPointRef, (el, old) => {
+    old?.removeEventListener("rsm:highlight", highlights.onEvent);
+    if (props.storedHighlights) el?.addEventListener("rsm:highlight", highlights.onEvent);
   });
-  onUnmounted(() => {
-    cleanupClickHandler?.();
+  onBeforeUnmount(() => {
+    mountPointRef.value?.removeEventListener("rsm:highlight", highlights.onEvent);
   });
 </script>
 
@@ -156,8 +138,6 @@
     <div v-if="showFooter" class="middle-footer">
       <div class="footer-logo"><Logo type="small" /></div>
     </div>
-
-    <AnnotationMenu v-if="annotationsEnabled" />
   </div>
 </template>
 

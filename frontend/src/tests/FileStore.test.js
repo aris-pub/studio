@@ -99,6 +99,7 @@ describe("FileStore", () => {
       const expectedMethods = [
         "loadFiles",
         "createFile",
+        "duplicateFile",
         "deleteFile",
         "sortFiles",
         "applyFilter",
@@ -173,6 +174,29 @@ describe("FileStore", () => {
       await store.loadFiles();
 
       expect(console.error).toHaveBeenCalledWith("Error loading files:", error);
+    });
+  });
+
+  // Duplicating goes through the backend, which copies read-only mode and the
+  // duplicating person's own highlights (std-vmhn).
+  describe("File Duplication", () => {
+    beforeEach(() => {
+      mockApi.post.mockResolvedValue({ data: { id: 77 } });
+      mockApi.get.mockResolvedValue({ data: [{ id: 5 }, { id: 77 }] });
+    });
+
+    it("asks the backend for an exact copy and loads it into the list", async () => {
+      const copy = await store.duplicateFile({ id: 5 });
+      expect(mockApi.post).toHaveBeenCalledWith("/files/5/duplicate", null, { params: {} });
+      expect(mockApi.get).toHaveBeenCalledWith(`/users/${mockUser.id}/files`, expect.anything());
+      expect(copy.id).toBe(77);
+    });
+
+    it("asks for an editable copy", async () => {
+      await store.duplicateFile({ id: 5 }, { editable: true });
+      expect(mockApi.post).toHaveBeenCalledWith("/files/5/duplicate", null, {
+        params: { editable: true },
+      });
     });
   });
 

@@ -37,7 +37,6 @@ class TestUserSettingsBase:
             "autoCompileDelay": 500,
             "focusModeAutoHide": False,
             "sidebarAutoCollapse": True,
-            "drawerDefaultAnnotations": True,
             "drawerDefaultMargins": True,
             "drawerDefaultSettings": True,
             "notificationPreference": "email",

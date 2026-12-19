@@ -52,10 +52,13 @@ async def collab_start(
     manager = get_collaboration_manager()
     await manager.start_client(file_id)
 
+    # No one writes to a read-only file, so its sockets join as COMMENTER, whose
+    # writes the multi-player server drops.
+    role = FileRole.COMMENTER if doc.read_only else user_role
     token = mint_collab_token(
         user_id=user.id,
         file_id=file_id,
-        role=user_role.value,
+        role=role.value,
     )
     return {"status": "ok", "token": token}
 

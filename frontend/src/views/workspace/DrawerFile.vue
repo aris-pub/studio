@@ -1,11 +1,13 @@
 <script setup>
-  import { ref, inject, computed } from "vue";
+  import { ref, inject, computed, watch } from "vue";
   import { useRouter } from "vue-router";
   import { captureException } from "@sentry/vue";
   import { File } from "@/models/File.js";
   import { downloadBlob } from "@/utils/download.js";
   import { toast } from "@/utils/toast.js";
   import ConfirmationModal from "@/components/ConfirmationModal.vue";
+  import Checkbox from "@/components/base/Checkbox.vue";
+  import { useReadOnlySwitch } from "@/composables/useReadOnlySwitch.js";
 
   const api = inject("api");
   const user = inject("user");
@@ -108,15 +110,10 @@
     if (isDuplicating.value || !file.value) return;
     isDuplicating.value = true;
     try {
-      const fileData = {
-        ...File.toJSON(file.value),
-        id: null,
-        owner_id: user.value.id,
-        title: (file.value.title || "Untitled") + " (Copy)",
-      };
-      await fileStore.value.createFile(fileData);
+      await fileStore.value.duplicateFile(file.value);
     } catch (error) {
       console.error("Duplicate failed:", error);
+      toast.error("Couldn't duplicate the file. Please try again.");
     } finally {
       isDuplicating.value = false;
     }
@@ -142,6 +139,34 @@
 
   function handleDeleteClose() {
     showDeleteModal.value = false;
+  }
+
+  const isOwner = computed(() => File.isOwner(file.value, user.value));
+  const readOnlySwitch = useReadOnlySwitch(file, api, { fileStore, router });
+
+  // The box follows the file, so it goes back to unchecked when the switch
+  // fails. A read-only file never goes back to editable, so the box can only be
+  // turned on.
+  const fileReadOnly = computed(() => !!file.value?.readOnly);
+  const readOnlyBox = ref(!!file.value?.readOnly);
+  watch(
+    () => file.value?.readOnly,
+    (value) => (readOnlyBox.value = !!value)
+  );
+  const showReadOnlyModal = readOnlySwitch.showConfirm;
+  const readOnlyMessage = readOnlySwitch.confirmMessage;
+  async function onReadOnlyBox(value) {
+    if (!value) return;
+    readOnlyBox.value = true;
+    await readOnlySwitch.setReadOnly(true);
+  }
+  async function handleReadOnlyConfirm() {
+    await readOnlySwitch.confirm();
+    readOnlyBox.value = !!file.value?.readOnly;
+  }
+  function handleReadOnlyCancel() {
+    readOnlySwitch.cancel();
+    readOnlyBox.value = !!file.value?.readOnly;
   }
 </script>
 
@@ -183,6 +208,24 @@
       </template>
     </Section>
 
+    <Section v-if="isOwner">
+      <template #content>
+        <div class="read-only-switch" data-testid="read-only-switch">
+          <Checkbox
+            id="file-read-only"
+            :model-value="readOnlyBox"
+            :disabled="fileReadOnly"
+            @update:model-value="onReadOnlyBox"
+          >
+            Read-only
+          </Checkbox>
+          <p class="read-only-description">
+            No one can change the source. Readers can highlight the paper.
+          </p>
+        </div>
+      </template>
+    </Section>
+
     <Section theme="danger">
       <template #content>
         <button class="action-row action-row--danger" @click="onDelete">
@@ -204,6 +247,18 @@
     @confirm="handleDeleteConfirm"
     @cancel="handleDeleteClose"
     @close="handleDeleteClose"
+  />
+
+  <ConfirmationModal
+    :show="showReadOnlyModal"
+    title="Make read-only?"
+    :message="readOnlyMessage"
+    confirm-text="Make read-only"
+    cancel-text="Cancel"
+    confirm-btn-class="primary"
+    @confirm="handleReadOnlyConfirm"
+    @cancel="handleReadOnlyCancel"
+    @close="handleReadOnlyCancel"
   />
 </template>
 
@@ -251,6 +306,16 @@
 
   .action-chevron {
     color: var(--text-subtle);
+  }
+
+  .read-only-switch {
+    margin-bottom: 16px;
+  }
+
+  .read-only-description {
+    color: var(--gray-500);
+    font-size: 13px;
+    margin: 4px 0 0 0;
   }
 
   .spinning {

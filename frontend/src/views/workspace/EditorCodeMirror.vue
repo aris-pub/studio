@@ -1,5 +1,6 @@
 <script setup>
   import { ref, shallowRef, computed, inject, watch, onBeforeUnmount, toRaw } from "vue";
+  import { editorIsReadOnly } from "@/utils/editorReadOnly.js";
   import {
     EditorView,
     keymap,
@@ -145,7 +146,7 @@
 
     const yCollabExtension = yCollab(yt, aw, { undoManager });
 
-    const isReadOnly = file.value?.role === "COMMENTER" || mobileMode.value;
+    const isReadOnly = editorIsReadOnly(file.value, mobileMode.value);
     const roExts = isReadOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [];
     const readOnlyExtension = readOnlyCompartment.of(roExts);
 
@@ -296,10 +297,11 @@
     }
   });
 
-  // Toggle read-only state when the viewport crosses the mobile breakpoint
-  watch(mobileMode, (mobile) => {
+  // Toggle read-only state when the viewport crosses the mobile breakpoint or
+  // the owner switches the file.
+  watch([mobileMode, () => file.value?.readOnly], ([mobile]) => {
     if (!view.value) return;
-    const ro = file.value?.role === "COMMENTER" || mobile;
+    const ro = editorIsReadOnly(file.value, mobile);
     const exts = ro ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [];
     view.value.dispatch({ effects: readOnlyCompartment.reconfigure(exts) });
   });

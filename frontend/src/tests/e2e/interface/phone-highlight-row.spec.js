@@ -38,6 +38,12 @@ test.describe("RSM's highlight row on Studio's phone layout @auth", () => {
     });
     expect(response.ok()).toBe(true);
     fileId = (await response.json()).id;
+    // Highlights exist only in read-only files.
+    const readOnly = await page.request.put(`${baseURL}/files/${fileId}/read-only`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      data: { read_only: true },
+    });
+    expect(readOnly.ok()).toBe(true);
     await page.goto(`/file/${fileId}`);
     await page.waitForSelector(`${viewer} .manuscript p`);
     await expect(page.locator("html")).toHaveClass(/rail-ready/);

@@ -80,6 +80,23 @@ export function createFileStore(api, user) {
   };
 
   /**
+   * Duplicate a file on the server and load the copy into the list. An exact
+   * copy keeps read-only mode and the user's own highlights. An editable copy
+   * has neither, which is how a read-only file gets edited.
+   * @param {Object} file - File to duplicate
+   * @param {Object} [options]
+   * @param {Boolean} [options.editable] - Make an editable copy
+   * @returns {Object} The copy
+   */
+  const duplicateFile = async (file, { editable = false } = {}) => {
+    const { data } = await api.post(`/files/${file.id}/duplicate`, null, {
+      params: editable ? { editable: true } : {},
+    });
+    await loadFiles();
+    return files.value.find((f) => f.id === data.id) || { id: data.id };
+  };
+
+  /**
    * Delete a file
    * @param {Number|String|Object} fileOrId - File or ID of file to delete
    */
@@ -314,6 +331,7 @@ export function createFileStore(api, user) {
     // File methods
     loadFiles,
     createFile,
+    duplicateFile,
     deleteFile,
     sortFiles,
     resetSort,

@@ -1,5 +1,4 @@
 <script setup>
-  import { toRef, computed } from "vue";
   import Modal from "@/components/base/Modal.vue";
   import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts.js";
 
@@ -16,7 +15,7 @@
    *   message="Are you sure you want to delete this file? This action cannot be undone."
    *   confirm-text="Delete"
    *   cancel-text="Cancel"
-   *   variant="danger"
+   *   confirm-btn-class="danger"
    *   @confirm="handleConfirm"
    *   @cancel="handleCancel"
    *   @close="handleClose"
@@ -30,7 +29,7 @@
    *   message="This will make your changes visible to everyone."
    *   confirm-text="Publish"
    *   cancel-text="Keep Draft"
-   *   variant="primary"
+   *   confirm-btn-class="primary"
    *   @confirm="publishChanges"
    *   @cancel="keepDraft"
    * />
@@ -97,9 +96,6 @@
    * @binding {Object} fileData - The file data if provided
    */
   const emit = defineEmits(["confirm", "cancel", "close"]);
-
-  // Computed button kind for the confirm button
-  const confirmButtonKind = toRef(() => props.variant);
 
   // Handle modal close (ESC, backdrop click, etc.)
   const handleModalClose = () => {

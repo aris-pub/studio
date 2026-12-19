@@ -81,10 +81,7 @@ CROSS_USER_TESTED: dict[tuple[str, str], str] = {
     ("PUT", "/reactions/"): "test_cross_user_reactions_denied",
     ("DELETE", "/reactions/"): "test_cross_user_reactions_denied",
     ("POST", "/annotations/"): "test_cross_user_annotations_denied",
-    ("POST", "/annotations/{annotation_id}/messages"): "test_cross_user_annotations_denied",
     ("DELETE", "/annotations/{annotation_id}"): "test_cross_user_annotations_denied",
-    ("DELETE", "/annotations/messages/{message_id}"): "test_cross_user_annotations_denied",
-    ("POST", "/annotations/{annotation_id}/resolve"): "test_routes_file_annotations.py::test_resolve_annotation_not_owner",
     ("GET", "/users/{user_id}/export"): "test_cross_user_user_scoped_denied",
     ("DELETE", "/users/{user_id}/files/{file_id}/tags/{tag_id}"): "test_cross_user_user_scoped_denied",
     # --- covered by the per-route suites (mostly #453) ---
@@ -104,12 +101,9 @@ CROSS_USER_TESTED: dict[tuple[str, str], str] = {
     ("POST", "/files/{file_id}/permissions/invite"): "test_invitations.py::test_invite_as_editor_forbidden",
     ("PUT", "/files/{file_id}/permissions/{permission_id}"): "test_routes_permissions.py::test_update_collaborator_role_as_editor_forbidden",
     ("POST", "/render/private"): "test_render_private.py::test_render_private_forbidden_without_access",
-    ("GET", "/annotations/"): "test_routes_file_annotations.py::test_list_annotations_hides_other_users_private",
-    ("GET", "/annotations/{annotation_id}"): "test_routes_file_annotations.py::test_get_other_users_private_annotation_returns_404",
-    ("GET", "/annotations/{annotation_id}/messages"): "test_routes_file_annotations.py::test_list_messages_of_other_users_private_annotation_returns_404",
-    ("GET", "/annotations/messages/{message_id}"): "test_routes_file_annotations.py::test_get_single_message_of_other_users_private_annotation_returns_404",
-    ("PUT", "/annotations/{annotation_id}"): "test_routes_file_annotations.py::test_update_annotation_not_owner",
-    ("PUT", "/annotations/messages/{message_id}"): "test_routes_file_annotations.py::test_update_other_users_message",
+    ("GET", "/annotations/"): "test_routes_file_annotations.py::test_a_stranger_cannot_list",
+    ("PUT", "/annotations/{annotation_id}"): "test_routes_file_annotations.py::test_no_one_recolors_someone_elses_highlight",
+    ("PUT", "/files/{file_id}/read-only"): "test_routes_read_only.py::test_only_the_owner_can_switch",
     ("GET", "/users/{user_id}"): "test_routes_user.py::test_get_user_cross_user_forbidden",
     ("PUT", "/users/{user_id}"): "test_routes_user.py::test_update_user_cross_user_forbidden",
     ("DELETE", "/users/{user_id}"): "test_routes_user.py::test_soft_delete_cross_user_forbidden",
@@ -190,6 +184,14 @@ def test_authenticated_routes_have_cross_user_coverage():
 # --------------------------------------------------------------------------- #
 
 
+HIGHLIGHT = {
+    "id": "h1",
+    "start": {"src": "1", "offset": 0},
+    "end": {"src": "1", "offset": 1},
+    "text": "x",
+}
+
+
 @pytest_asyncio.fixture
 async def a_file(authenticated_client):
     """A file owned by user A."""
@@ -203,20 +205,13 @@ async def a_file(authenticated_client):
 
 @pytest_asyncio.fixture
 async def a_annotation(authenticated_client, a_file):
-    """An annotation on user A's file, owned by user A."""
+    """A highlight on user A's file, owned by user A. Highlights exist only in
+    read-only files."""
+    resp = await authenticated_client.put(f"/files/{a_file}/read-only", json={"read_only": True})
+    assert resp.status_code == 200, resp.text
     resp = await authenticated_client.post(
         "/annotations/",
-        json={"file_id": a_file, "anchor_data": {}, "selected_text": "x"},
-    )
-    assert resp.status_code in (200, 201), resp.text
-    return resp.json()["id"]
-
-
-@pytest_asyncio.fixture
-async def a_message(authenticated_client, a_annotation):
-    """A message on user A's annotation, owned by user A."""
-    resp = await authenticated_client.post(
-        f"/annotations/{a_annotation}/messages", json={"content": "hi"}
+        json={"file_id": a_file, "color": "yellow", "anchor_data": HIGHLIGHT, "selected_text": "x"},
     )
     assert resp.status_code in (200, 201), resp.text
     return resp.json()["id"]
@@ -266,26 +261,16 @@ async def test_cross_user_reactions_denied(authenticated_client2, a_file):
     assert deleted.status_code in DENIED, f"DELETE /reactions/ leaked: {deleted.status_code}"
 
 
-async def test_cross_user_annotations_denied(
-    authenticated_client2, a_file, a_annotation, a_message
-):
-    """User B cannot create annotations/messages on A's file, or delete A's."""
+async def test_cross_user_annotations_denied(authenticated_client2, a_file, a_annotation):
+    """User B cannot highlight A's file, or remove A's highlight."""
     create = await authenticated_client2.post(
         "/annotations/",
-        json={"file_id": a_file, "anchor_data": {}, "selected_text": "x"},
+        json={"file_id": a_file, "color": "yellow", "anchor_data": HIGHLIGHT, "selected_text": "x"},
     )
     assert create.status_code in DENIED, f"POST /annotations/ leaked: {create.status_code}"
 
-    msg = await authenticated_client2.post(
-        f"/annotations/{a_annotation}/messages", json={"content": "x"}
-    )
-    assert msg.status_code in DENIED, f"POST message leaked: {msg.status_code}"
-
     del_ann = await authenticated_client2.delete(f"/annotations/{a_annotation}")
     assert del_ann.status_code in DENIED, f"DELETE annotation leaked: {del_ann.status_code}"
-
-    del_msg = await authenticated_client2.delete(f"/annotations/messages/{a_message}")
-    assert del_msg.status_code in DENIED, f"DELETE message leaked: {del_msg.status_code}"
 
 
 @pytest.mark.parametrize(

@@ -8,7 +8,6 @@ data (and the user's contributions to other people's files) untouched.
 from aris.crud.user import soft_delete_user
 from aris.models import (
     Annotation,
-    AnnotationMessage,
     File,
     FileAsset,
     FilePermission,
@@ -62,9 +61,6 @@ async def test_soft_delete_user_cascades_to_all_personal_data(db_session, test_u
             created_by=test_user.id,
         ),
         "annotation": annotation,
-        "annotation_message": AnnotationMessage(
-            annotation_id=annotation.id, owner_id=test_user.id, content="a note"
-        ),
         "file_permission": FilePermission(
             file_id=owned_file.id,
             user_id=test_user.id,
