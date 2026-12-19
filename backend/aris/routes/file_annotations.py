@@ -157,7 +157,7 @@ async def recolor_highlight(
     db: AsyncSession = Depends(get_db),
 ):
     row = await _own(annotation_id, user, db)
-    row.color = data.color
+    row.color = data.color  # type: ignore[assignment]
     await db.commit()
     await db.refresh(row)
     return row
