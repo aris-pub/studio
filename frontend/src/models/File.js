@@ -26,7 +26,6 @@ export class File {
       tags: rawData.tags || [],
       collaborators: rawData.collaborators || [],
       reactions: rawData.reactions || [],
-      minimap: rawData.minimap || null,
       ownerId: rawData.owner_id || null,
       role: rawData.role || null,
 

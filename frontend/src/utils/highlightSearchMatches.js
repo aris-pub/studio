@@ -200,6 +200,8 @@ export function highlightSearchMatches(rootEl, searchTerm, options = {}) {
       // Create highlight element
       const mark = document.createElement("mark");
       mark.className = highlightClass;
+      // RSM's minimap draws a dot for each match (colored in main.css).
+      mark.setAttribute("data-minimap-mark", "search");
 
       // Try to surround with the highlight
       try {

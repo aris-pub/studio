@@ -62,6 +62,32 @@ describe("useHighlightRenderer — highlight colors", () => {
     expect(greenMark.style.backgroundColor).toBe("var(--green-200)");
   });
 
+  it("gives the first piece of each annotation a dot on RSM's minimap", () => {
+    const { el } = setup('<p data-nodeid="n1">Hello <em>big</em> world</p>', [
+      {
+        id: 1,
+        color: "green",
+        anchor_data: { node_id: "n1", start_offset: 0, end_offset: 13 },
+        selected_text: "Hello big wor",
+      },
+      {
+        id: 2,
+        color: "chartreuse",
+        anchor_data: { node_id: "n1", start_offset: 10, end_offset: 15 },
+        selected_text: "world",
+      },
+    ]);
+
+    const dots = [...el.querySelectorAll("[data-minimap-mark]")];
+    expect(dots.map((d) => d.getAttribute("data-minimap-mark")).sort()).toEqual([
+      "annotation-green",
+      "annotation-purple",
+    ]);
+    expect(dots.find((d) => d.dataset.annotationId === "1")).toBe(
+      el.querySelector('mark[data-annotation-id="1"]')
+    );
+  });
+
   it("defaults to purple when color is unknown", () => {
     const { el } = setup('<p data-nodeid="n1">Hello world</p>', [
       {

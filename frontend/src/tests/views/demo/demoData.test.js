@@ -48,7 +48,6 @@ describe("Demo Data Service", () => {
         expect(demoFile).toHaveProperty("source");
         expect(demoFile).toHaveProperty("last_edited_at");
         expect(demoFile).toHaveProperty("tags");
-        expect(demoFile).toHaveProperty("minimap");
         expect(demoFile).toHaveProperty("ownerId");
       });
 

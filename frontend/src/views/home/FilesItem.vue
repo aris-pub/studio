@@ -11,17 +11,15 @@
    * <FilesItem v-model="fileObject" />
    */
 
-  import { ref, inject, provide, watch, useTemplateRef, computed } from "vue";
+  import { ref, inject, watch, useTemplateRef, computed } from "vue";
   import { useRouter } from "vue-router";
   import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts.js";
   import { File } from "@/models/File.js";
-  import { annotationsEnabled } from "@/config/features.js";
   import { downloadBlob } from "@/utils/download.js";
   import Date from "./FilesItemDate.vue";
   import FilesItemCollaborators from "./FilesItemCollaborators.vue";
   import FilesItemRole from "./FilesItemRole.vue";
   import ConfirmationModal from "@/components/ConfirmationModal.vue";
-  import ScrollbarMinimap from "@/views/workspace/ScrollbarMinimap.vue";
 
   const file = defineModel({ type: Object, required: true });
   const api = inject("api");
@@ -35,17 +33,6 @@
   const xsMode = inject("xsMode");
   const mobileMode = inject("mobileMode");
 
-  // Minimap: provide annotations/reactions so ScrollbarMinimap can render marks.
-  // Data comes from file store (no per-item API calls).
-  // Annotation/reaction ticks on home cards are hidden for the closed beta;
-  // provide empty lists so no annotation/reaction data reaches the minimap.
-  const manuscriptRef = useTemplateRef("manuscript-ref");
-  const fileAnnotations = computed(() => (annotationsEnabled ? file.value?.annotations || [] : []));
-  const fileReactions = computed(() => (annotationsEnabled ? file.value?.reactions || [] : []));
-  provide("manuscriptRef", manuscriptRef);
-  provide("annotations", fileAnnotations);
-  provide("reactions", fileReactions);
-
   // State
   const hovered = ref(false);
   const router = useRouter();
@@ -56,13 +43,6 @@
 
   // File menu callbacks
   const open = () => File.openFile(file.value, router);
-  const onMarkClick = (mark) => {
-    // Extract the HTML element id from the mark id (e.g. "section-sec-1" → "sec-1")
-    const elementId = mark.id?.replace(/^(section|figure|ann|feedback)-/, "") || "";
-    const hash = elementId ? `#${elementId}` : "";
-    File.markSeen(file.value);
-    router.push(`/file/${file.value.id}${hash}`);
-  };
   const menuRef = useTemplateRef("menu-ref");
   const fileTitleRef = useTemplateRef("file-title-ref");
   const onRename = () => fileTitleRef.value?.startEditing();
@@ -199,10 +179,6 @@
     @mouseleave="hovered = false"
     @click="open"
   >
-    <!-- Hidden manuscript for minimap DOM measurement -->
-    <!-- eslint-disable-next-line vue/no-v-html -->
-    <div v-if="file?.html" ref="manuscript-ref" class="minimap-source" v-html="file.html" />
-
     <template v-if="!!file">
       <div class="title-cell" :class="{ unseen: file.unseen }">
         <FileTitle ref="file-title-ref" :file="file" />
@@ -210,14 +186,6 @@
       </div>
 
       <template v-if="!xsMode">
-        <div class="minimap-cell">
-          <ScrollbarMinimap
-            :file="file"
-            mode="compact"
-            orientation="horizontal"
-            @mark-click="onMarkClick"
-          />
-        </div>
         <TagRow :file="file" />
         <div class="spacer"></div>
         <FilesItemCollaborators :file="file" />
@@ -259,17 +227,6 @@
 </template>
 
 <style scoped>
-  .minimap-source {
-    position: absolute;
-    visibility: hidden;
-    width: 300px;
-    height: auto;
-    overflow: hidden;
-    pointer-events: none;
-    pointer-events: none;
-    z-index: -1;
-  }
-
   .item {
     --border-width: var(--border-extrathin);
     position: relative;
@@ -288,7 +245,7 @@
   }
 
   .item {
-    & > *:not(.minimap-source) {
+    & > * {
       height: 56px;
       padding-right: 8px;
       transition: background 0.15s ease-in-out;
@@ -335,51 +292,6 @@
 
     & .file-title {
       border-left: var(--border-med) solid transparent;
-    }
-
-    & .minimap-cell {
-      display: flex;
-      align-items: center;
-      padding-left: 4px;
-      padding-right: 12px;
-      overflow: visible;
-    }
-
-    & .minimap-cell :deep(.scrollbar-minimap.compact.horizontal) {
-      width: calc(100% + 24px);
-      margin-left: 12px;
-      height: 16px;
-      border-radius: var(--radius-sm);
-      background: var(--gray-100);
-      border: 1px solid var(--gray-200);
-      transition:
-        background 0.2s ease,
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
-    }
-
-    &:is(.hovered, .current) .minimap-cell :deep(.scrollbar-minimap.compact.horizontal) {
-      background: linear-gradient(
-        135deg,
-        var(--blue-50),
-        color-mix(in srgb, var(--blue-100) 60%, var(--gray-100))
-      );
-      border-color: color-mix(in srgb, var(--blue-300) 50%, var(--gray-300));
-      box-shadow:
-        0 0 0 1px color-mix(in srgb, var(--blue-200) 40%, transparent),
-        0 1px 3px color-mix(in srgb, var(--blue-200) 30%, transparent);
-    }
-
-    &:is(.hovered, .current) .minimap-cell :deep(.mm-section::after) {
-      background-color: var(--blue-400);
-    }
-
-    &:is(.hovered, .current) .minimap-cell :deep(.mm-section.level-1::after) {
-      background-color: var(--blue-500);
-    }
-
-    &:is(.hovered, .current) .minimap-cell :deep(.mm-annotation) {
-      color: var(--blue-400);
     }
   }
 

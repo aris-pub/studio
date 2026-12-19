@@ -27,7 +27,6 @@
   import ReaderTopbar from "./ReaderTopbar.vue";
   import Dock from "./Dock.vue";
   import Editor from "./Editor.vue";
-  import ScrollbarMinimap from "./ScrollbarMinimap.vue";
   import ManuscriptPresence from "./ManuscriptPresence.vue";
   import TopbarSearch from "./TopbarSearch.vue";
   import DockableAnnotations from "./DockableAnnotations.vue";
@@ -52,7 +51,7 @@
   provide("manuscriptRef", manuscriptRef);
 
   // Shared awareness ref — provided by View.vue so Sidebar siblings (DrawerVersions) can
-  // read presence too; EditorCodeMirror writes to it, ScrollbarMinimap reads it.
+  // read presence too; EditorCodeMirror writes to it.
   const awareness = inject("awareness", shallowRef(null));
   provide("awareness", awareness);
 
@@ -137,11 +136,8 @@
   provide("showVersion", showVersion);
 
   // The paper is mounted only after this view has loaded the HTML that the
-  // preview shows. A file from the file list already has an HTML (rendered with
-  // no sidebar, for the home minimap), and RSM's full setup runs only for the
-  // first HTML that a ManuscriptWrapper is given. When the list's HTML was
-  // mounted first, the HTML loaded here was shown with an open author block
-  // and sidebar buttons that did nothing.
+  // preview shows, since RSM's full setup runs only for the first HTML that a
+  // ManuscriptWrapper is given.
   const loadedFileId = ref(null);
   const contentLoaded = computed(() => !!file.value?.id && loadedFileId.value === file.value.id);
 
@@ -568,6 +564,7 @@
                   :html-string="file.html || ''"
                   :keys="true"
                   :show-footer="true"
+                  :scroller="innerRef"
                 />
                 <ManuscriptPresence
                   v-if="file.html && contentLoaded && (!mobileMode || (mobileMode && !showEditor))"
@@ -582,8 +579,6 @@
                 </div>
               </Dock>
             </div>
-
-            <ScrollbarMinimap :file="file" mode="workspace" />
           </div>
         </div>
 
@@ -700,7 +695,10 @@
       overflow-x: hidden;
       border-bottom-left-radius: calc(16px - 12px);
       border-bottom-right-radius: calc(16px - 2px);
-      padding-inline: 16px 2px;
+      /* RSM's minimap is 24px wide and sits over the right edge of the
+         preview (.preview-frame has layout containment), so the paper keeps
+         clear of it. */
+      padding-inline: 16px calc(2px + 24px);
       padding-bottom: 16px;
       display: flex;
       align-items: flex-start;
@@ -750,7 +748,7 @@
     contain: layout;
 
     /* The card's width and left edge, as Canvas lays it out in .inner.right:
-       16px and 2px of padding, Studio's 24px minimap, and the card centred in
+       16px and 2px of padding, RSM's 24px minimap, and the card centred in
        what is left, at most the Reading width. */
     --card-w: min(var(--content-max-width), 100% - 42px);
     --card-left: calc(16px + (100% - 42px - var(--card-w)) / 2);

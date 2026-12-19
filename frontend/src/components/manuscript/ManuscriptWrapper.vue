@@ -13,6 +13,7 @@
     nextTick,
   } from "vue";
   import { useHighlightRenderer } from "@/composables/useHighlightRenderer.js";
+  import { useReactionDots } from "@/composables/useReactionDots.js";
   import { annotationsEnabled } from "@/config/features.js";
   import tooltipsterUrl from "tooltipster/dist/js/tooltipster.bundle.min.js?url";
 
@@ -34,6 +35,8 @@
     htmlString: { type: String, required: true },
     keys: { type: Boolean, required: true },
     showFooter: { type: Boolean, default: false },
+    // The element that scrolls the paper, for RSM's minimap.
+    scroller: { type: Object, default: null },
   });
   const emit = defineEmits(["mounted-at"]);
 
@@ -80,7 +83,11 @@
 
       // Every version of the paper is set up by RSM as on a fresh page.
       mountPoint.innerHTML = props.htmlString;
-      await onload.value(mountPoint, { keys: props.keys, path: staticPath });
+      await onload.value(mountPoint, {
+        keys: props.keys,
+        path: staticPath,
+        scroller: props.scroller,
+      });
 
       mountPoint.querySelectorAll("mjx-container[tabindex]").forEach((el) => {
         el.removeAttribute("tabindex");
@@ -93,7 +100,10 @@
     } finally {
       executeRenderInProgress = false;
       await nextTick();
-      if (annotationsEnabled) applyHighlights();
+      if (annotationsEnabled) {
+        applyHighlights();
+        applyReactionDots();
+      }
     }
     // The watcher skips a change that arrives while a render is running, so
     // render the newest HTML now if it changed in the meantime.
@@ -116,6 +126,13 @@
     activeAnnotationId,
     ydoc
   );
+
+  const reactions = inject("reactions", ref([]));
+  const { applyReactionDots } = useReactionDots(reactions, {
+    get value() {
+      return annotationsEnabled ? selfRef.value : null;
+    },
+  });
 
   let cleanupClickHandler = null;
   onMounted(() => {
