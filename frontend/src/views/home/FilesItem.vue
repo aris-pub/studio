@@ -116,7 +116,13 @@
   const handleDeleteClose = () => (showDeleteModal.value = false);
 
   const isOwner = computed(() => File.isOwner(file.value, user.value));
-  const { setReadOnly: onSetReadOnly } = useReadOnlySwitch(file, api, { fileStore, router });
+  const {
+    setReadOnly: onSetReadOnly,
+    showConfirm: showReadOnlyModal,
+    confirmMessage: readOnlyMessage,
+    confirm: handleReadOnlyConfirm,
+    cancel: handleReadOnlyCancel,
+  } = useReadOnlySwitch(file, api, { fileStore, router });
 
   // Generate confirmation message with file name
   const deleteMessage = computed(() => {
@@ -239,6 +245,18 @@
       @confirm="handleDeleteConfirm"
       @cancel="handleDeleteClose"
       @close="handleDeleteClose"
+    />
+
+    <ConfirmationModal
+      :show="showReadOnlyModal"
+      title="Make read-only?"
+      :message="readOnlyMessage"
+      confirm-text="Make read-only"
+      cancel-text="Cancel"
+      confirm-btn-class="primary"
+      @confirm="handleReadOnlyConfirm"
+      @cancel="handleReadOnlyCancel"
+      @close="handleReadOnlyCancel"
     />
   </div>
 </template>

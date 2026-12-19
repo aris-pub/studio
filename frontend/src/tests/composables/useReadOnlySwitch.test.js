@@ -23,11 +23,30 @@ function setup({ readOnly = false } = {}) {
 describe("useReadOnlySwitch", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("makes a file read-only", async () => {
+  // Making a file read-only can't be undone, so the owner is asked first.
+  it("asks before making a file read-only", async () => {
     const s = setup();
     await s.setReadOnly(true);
+    expect(s.showConfirm.value).toBe(true);
+    expect(s.api.put).not.toHaveBeenCalled();
+  });
+
+  it("makes the file read-only once the owner confirms", async () => {
+    const s = setup();
+    await s.setReadOnly(true);
+    await s.confirm();
     expect(s.api.put).toHaveBeenCalledWith("/files/9/read-only", { read_only: true });
     expect(s.file.value.readOnly).toBe(true);
+    expect(s.showConfirm.value).toBe(false);
+  });
+
+  it("changes nothing when the owner cancels", async () => {
+    const s = setup();
+    await s.setReadOnly(true);
+    s.cancel();
+    expect(s.api.put).not.toHaveBeenCalled();
+    expect(s.file.value.readOnly).toBe(false);
+    expect(s.showConfirm.value).toBe(false);
   });
 
   it("makes an editable copy of a read-only file and opens it", async () => {
@@ -50,6 +69,7 @@ describe("useReadOnlySwitch", () => {
     const s = setup();
     s.api.put.mockRejectedValueOnce(new Error("down"));
     await s.setReadOnly(true);
+    await s.confirm();
     expect(s.file.value.readOnly).toBe(false);
     expect(toast.error).toHaveBeenCalledWith("Couldn't make the file read-only. Please try again.");
   });

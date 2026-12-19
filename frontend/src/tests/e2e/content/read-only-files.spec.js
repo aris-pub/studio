@@ -104,7 +104,11 @@ test.describe("Read-only files @auth", () => {
     const box = page.locator('[data-testid="read-only-switch"] input[type="checkbox"]');
     await expect(box).not.toBeChecked();
     await page.locator('[data-testid="read-only-switch"] label').click();
+    const ask = page.getByRole("dialog").filter({ hasText: "Make read-only?" });
+    await expect(ask).toBeVisible();
+    await ask.getByRole("button", { name: "Make read-only" }).click();
     await expect(box).toBeChecked();
+    await expect(box).toBeDisabled();
 
     await page.click(`${sidebar} .sb-item:has-text("source") button`);
     const banner = page.locator(".mobile-readonly-banner");
@@ -247,6 +251,9 @@ test.describe("Read-only files @auth", () => {
     const item = page.locator('[data-testid="file-menu-read-only"]');
     await expect(item).toHaveText("Make read-only");
     await item.click();
+    const ask = page.getByRole("dialog").filter({ hasText: "Make read-only?" });
+    await expect(ask).toBeVisible();
+    await ask.getByRole("button", { name: "Make read-only" }).click();
 
     await expect(row.locator('[data-testid="read-only-icon"]')).toBeVisible();
     const r = await page.request.get(`${baseURL}/files/${fileId}`, { headers: auth() });

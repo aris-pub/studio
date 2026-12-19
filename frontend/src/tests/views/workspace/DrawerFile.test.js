@@ -4,6 +4,8 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
+const READ_ONLY_MESSAGE =
+  "No one will be able to change the source, and the file can't be made editable again. To change the source later, use Make editable to get an editable copy.";
 import DrawerFile from "@/views/workspace/DrawerFile.vue";
 import { downloadBlob } from "@/utils/download.js";
 import { toast } from "@/utils/toast.js";
@@ -487,13 +489,37 @@ describe("DrawerFile", () => {
       expect(switchRow(wrapper).find("input[type=checkbox]").element.checked).toBe(true);
     });
 
-    it("makes the file read-only when checked", async () => {
+    const readOnlyModal = (w) =>
+      w
+        .findAllComponents({ name: "ConfirmationModal" })
+        .find((m) => m.props("title") === "Make read-only?");
+
+    it("asks first, then makes the file read-only", async () => {
       const file = ownFile();
       wrapper = createWrapper({ file });
       await switchRow(wrapper).find("input[type=checkbox]").setValue(true);
       await flushPromises();
+      expect(mockApi.put).not.toHaveBeenCalled();
+      const modal = readOnlyModal(wrapper);
+      expect(modal.props("show")).toBe(true);
+      expect(modal.props("message")).toBe(READ_ONLY_MESSAGE);
+      expect(modal.props("confirmText")).toBe("Make read-only");
+
+      await modal.vm.$emit("confirm");
+      await flushPromises();
       expect(mockApi.put).toHaveBeenCalledWith("/files/123/read-only", { read_only: true });
       expect(file.readOnly).toBe(true);
+    });
+
+    it("leaves the box unchecked when the owner cancels", async () => {
+      wrapper = createWrapper({ file: ownFile() });
+      const box = switchRow(wrapper).find("input[type=checkbox]");
+      await box.setValue(true);
+      await flushPromises();
+      await readOnlyModal(wrapper).vm.$emit("cancel");
+      await flushPromises();
+      expect(box.element.checked).toBe(false);
+      expect(mockApi.put).not.toHaveBeenCalled();
     });
 
     // A read-only file never goes back to editable (std-vmhn).

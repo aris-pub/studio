@@ -153,10 +153,19 @@
     () => file.value?.readOnly,
     (value) => (readOnlyBox.value = !!value)
   );
+  const showReadOnlyModal = readOnlySwitch.showConfirm;
+  const readOnlyMessage = readOnlySwitch.confirmMessage;
   async function onReadOnlyBox(value) {
     if (!value) return;
     readOnlyBox.value = true;
     await readOnlySwitch.setReadOnly(true);
+  }
+  async function handleReadOnlyConfirm() {
+    await readOnlySwitch.confirm();
+    readOnlyBox.value = !!file.value?.readOnly;
+  }
+  function handleReadOnlyCancel() {
+    readOnlySwitch.cancel();
     readOnlyBox.value = !!file.value?.readOnly;
   }
 </script>
@@ -238,6 +247,18 @@
     @confirm="handleDeleteConfirm"
     @cancel="handleDeleteClose"
     @close="handleDeleteClose"
+  />
+
+  <ConfirmationModal
+    :show="showReadOnlyModal"
+    title="Make read-only?"
+    :message="readOnlyMessage"
+    confirm-text="Make read-only"
+    cancel-text="Cancel"
+    confirm-btn-class="primary"
+    @confirm="handleReadOnlyConfirm"
+    @cancel="handleReadOnlyCancel"
+    @close="handleReadOnlyCancel"
   />
 </template>
 

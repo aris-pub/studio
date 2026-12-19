@@ -85,9 +85,16 @@ describe("FilesItem read-only", () => {
     expect(shared.findComponent(FileMenuStub).props("canSetReadOnly")).toBe(false);
   });
 
-  it("makes the file read-only from the menu", async () => {
+  it("asks first, then makes the file read-only from the menu", async () => {
     const { wrapper, file } = mountItem({ ownerId: 1, readOnly: false }, api);
     wrapper.findComponent(FileMenuStub).vm.$emit("set-read-only", true);
+    await flushPromises();
+    expect(api.put).not.toHaveBeenCalled();
+    const modal = wrapper
+      .findAllComponents({ name: "ConfirmationModal" })
+      .find((m) => m.props("title") === "Make read-only?");
+    expect(modal.props("show")).toBe(true);
+    modal.vm.$emit("confirm");
     await flushPromises();
     expect(api.put).toHaveBeenCalledWith("/files/4/read-only", { read_only: true });
     expect(file.readOnly).toBe(true);
