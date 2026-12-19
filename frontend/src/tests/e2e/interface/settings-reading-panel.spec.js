@@ -42,12 +42,30 @@ test.describe("Settings drawer: RSM's Reading panel @auth", () => {
   });
 
   test("the tiles look like the sidebar's tiles", async ({ page }) => {
-    const look = await page.locator(tile("size", "2")).evaluate((el) => {
-      const s = getComputedStyle(el);
-      return { width: el.getBoundingClientRect().width, radius: s.borderTopLeftRadius };
-    });
-    expect(look.width).toBeCloseTo(36, 0);
-    expect(look.radius).toBe("8px");
+    const look = (selector) =>
+      page.locator(selector).evaluate((el) => {
+        const s = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return { width: r.width, height: r.height, radius: s.borderTopLeftRadius };
+      });
+    const inDrawer = await look(tile("size", "2"));
+
+    // RSM's strip is under the drawer, so the drawer closes first. With the
+    // editor open the preview is narrow and RSM draws its larger phone tiles,
+    // so the editor closes too.
+    await page.click(SETTINGS);
+    if (await page.locator('[data-testid="workspace-editor"]').isVisible()) {
+      await page.click('[data-testid="workspace-sidebar"] .sb-item:has-text("source") button');
+    }
+    await expect(page.locator("html")).not.toHaveClass(/rail-phone/);
+    await page.click('[data-testid="manuscript-viewer"] .rail-strip-btn[data-view="reading"]');
+    const sidebarTile =
+      '#rsm-sidebar.open .reading-row[data-control="size"] .reading-opt[data-value="2"]';
+    await expect(page.locator(sidebarTile)).toBeVisible();
+    const inSidebar = await look(sidebarTile);
+
+    expect(inSidebar.width).toBeGreaterThan(0);
+    expect(inDrawer).toEqual(inSidebar);
   });
 
   test("Typeface sets the face of the text", async ({ page }) => {
