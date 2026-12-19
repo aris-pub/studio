@@ -103,6 +103,9 @@ async def test_reconnect_does_not_duplicate_content():
                 client.text += ORIGINAL_CONTENT
 
         client._load_from_db = fake_load_from_db
+        # The room has content, so the client merges the stored ydoc_state
+        # instead; this file has none.
+        client._merge_stored_state = AsyncMock()
         client._save_to_db = AsyncMock()
 
         try:
