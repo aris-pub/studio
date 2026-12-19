@@ -35,6 +35,11 @@ from aris.collaboration.yjs_client import YDocClient
 ROOM_CONTENT = "# Shared Heading\n\nContent already in the room."
 
 
+class _NoRows:
+    def fetchone(self):
+        return None
+
+
 class _CapturingSession:
     """Async-context DB session that records the params of the last UPDATE.
 
@@ -53,6 +58,10 @@ class _CapturingSession:
         return False
 
     async def execute(self, statement, params):
+        if str(statement).lstrip().upper().startswith("SELECT"):
+            # A client that joins a room with content reads ydoc_state; this
+            # fake has no stored state.
+            return _NoRows()
         self.params = params
         return None
 

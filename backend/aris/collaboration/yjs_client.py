@@ -260,15 +260,26 @@ class YDocClient:
             # reconnect — even into a room a surviving peer later repopulates —
             # cannot duplicate content. A NULL ydoc_state falls back to a one-time
             # plaintext seed inside _load_from_db.
-            if len(self.text) == 0:
-                # Set flag to prevent observer from saving during DB load
-                self._in_sync_operation = True
-                state_before_load = self.doc.get_state()
-                try:
+            #
+            # A room that still has editors gets the stored ydoc_state merged in
+            # too (never the plaintext seed). A PUT /files/{id} made while this
+            # process ran no client for the file is stored only in ydoc_state, for
+            # example right after a backend restart, and without the merge this
+            # client would save the room's old text over it (std-2jsx).
+            room_was_empty = len(self.text) == 0
+            text_before_load = str(self.text)
+            # Set flag to prevent observer from saving during DB load
+            self._in_sync_operation = True
+            state_before_load = self.doc.get_state()
+            try:
+                if room_was_empty:
                     await self._load_from_db()
-                finally:
-                    self._in_sync_operation = False
+                else:
+                    await self._merge_stored_state()
+            finally:
+                self._in_sync_operation = False
 
+            if room_was_empty:
                 # Broadcast DB content to all connected clients via WebSocket.
                 # Without this, the frontend never receives the DB-loaded content
                 # and hangs waiting for the backend to seed the document.
@@ -278,6 +289,11 @@ class YDocClient:
                     await websocket.send(update_msg)
                     logger.info(f"Broadcast DB content to room for file {self.file_id} "
                                 f"({len(self.text)} chars)")
+            elif str(self.text) != text_before_load:
+                update = self.doc.get_update(state_before_load)
+                await websocket.send(create_message(update, YSyncMessageType.SYNC_UPDATE))
+                await self._save_to_db(force=True)
+                logger.info(f"Merged stored changes into the open room for file {self.file_id}")
 
             # Now in the room with sync complete and DB seed broadcast (if any).
             # Callers awaiting readiness can proceed.
@@ -467,6 +483,20 @@ class YDocClient:
             )
         else:
             logger.warning(f"No content found in DB for file {self.file_id}, starting empty")
+
+    async def _merge_stored_state(self):
+        """Merge the stored ydoc_state into a doc that already holds the room's
+        state. Both carry the same CRDT history, so the merge adds only what
+        the room lacks, such as a source update saved through the API."""
+        assert self.doc is not None, "doc must be initialized before merging"
+        async with CollabSession() as session:
+            result = await session.execute(
+                sql_text("SELECT ydoc_state FROM files WHERE id = :file_id"),
+                {"file_id": self.file_id},
+            )
+            row = result.fetchone()
+        if row and row[0]:
+            self.doc.apply_update(bytes(row[0]))
 
     def _seed_doc_from_plaintext(self, content: str) -> None:
         """Type stored plaintext into the live Doc. THE ONLY such call site.
