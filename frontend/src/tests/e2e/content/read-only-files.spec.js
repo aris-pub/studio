@@ -5,10 +5,11 @@ import { AuthHelpers } from "../utils/auth-helpers.js";
 import { FileHelpers } from "../utils/file-helpers.js";
 import { getBackendURL } from "../utils/test-config.js";
 
-// Read-only files (std-vmhn). The owner switches a file between read-only and
-// editable. Nobody can change the source of a read-only file, and readers can
-// highlight its paper. Each person's highlights are stored in Studio, and
-// making the file editable deletes them.
+// Read-only files (std-vmhn). The owner makes a file read-only, and it never
+// goes back. Nobody can change the source of a read-only file, and readers can
+// highlight its paper. Each person's highlights are stored in Studio. "Make
+// editable" makes an editable copy without highlights, and Duplicate makes an
+// exact copy with the person's own highlights.
 
 const source = `# Read-only paper
 
@@ -70,12 +71,18 @@ test.describe("Read-only files @auth", () => {
 
   const mark = (page, text) => page.locator(`${viewer} mark.rsm-hl`).filter({ hasText: text });
 
-  const highlightCount = async (page) => {
-    const r = await page.request.get(`${baseURL}/annotations/count`, {
+  const highlightCount = async (page, id = fileId) => {
+    const r = await page.request.get(`${baseURL}/annotations/`, {
       headers: auth(),
-      params: { file_id: fileId },
+      params: { file_id: id },
     });
-    return (await r.json()).count;
+    return (await r.json()).length;
+  };
+
+  const fileIdsBefore = async (page) => {
+    const uid = await page.evaluate(() => JSON.parse(localStorage.getItem("user")).id);
+    const r = await page.request.get(`${baseURL}/users/${uid}/files`, { headers: auth() });
+    return new Set((await r.json()).map((f) => f.id));
   };
 
   test("an editable file has no highlighting", async ({ page }) => {
@@ -148,17 +155,85 @@ test.describe("Read-only files @auth", () => {
     await openFile(page);
     await expect(mark(page, "adjacency matrix")).toHaveAttribute("data-color", "blue");
 
+    // The checkbox cannot be turned off: a read-only file stays read-only.
     await page.click(`${sidebar} .sb-item:has-text("file") button`);
-    await page.locator('[data-testid="read-only-switch"] label').click();
-    const dialog = page.getByRole("dialog").filter({ hasText: "Make editable?" });
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText("This file has 1 highlight. Making it editable deletes it.");
-    await dialog.getByRole("button", { name: "Make editable" }).click();
+    const box = page.locator('[data-testid="read-only-switch"] input[type="checkbox"]');
+    await expect(box).toBeChecked();
+    await expect(box).toBeDisabled();
+  });
 
+  test("Make editable opens an editable copy without highlights, and the original keeps them", async ({
+    page,
+  }) => {
+    await page.request.put(`${baseURL}/files/${fileId}/read-only`, {
+      headers: auth(),
+      data: { read_only: true },
+    });
+    await openFile(page);
+    await select(page, "adjacency matrix");
+    await page.locator('.rsm-hl-row .rsm-hl-swatch[data-color="green"]').click();
+    await expect.poll(() => highlightCount(page)).toBe(1);
+    const before = await fileIdsBefore(page);
+
+    const files = new FileHelpers(page);
+    await files.navigateToHome();
+    await files.openFileMenu(fileId);
+    const item = page.locator('[data-testid="file-menu-read-only"]');
+    await expect(item).toHaveText("Make editable");
+    await item.click();
+
+    await page.waitForURL(
+      (url) => /\/file\/\d+$/.test(url.pathname) && !url.pathname.endsWith(`/${fileId}`)
+    );
+    const copyId = Number(page.url().split("/").pop());
+    expect(before.has(copyId)).toBe(false);
+    await page.waitForSelector(`${viewer} .manuscript p`);
     await expect(mark(page, "adjacency matrix")).toHaveCount(0);
-    await expect.poll(() => highlightCount(page)).toBe(0);
     await page.click(`${sidebar} .sb-item:has-text("source") button`);
     await expect(page.locator(".mobile-readonly-banner")).toHaveCount(0);
+
+    const copy = await (
+      await page.request.get(`${baseURL}/files/${copyId}`, { headers: auth() })
+    ).json();
+    expect(copy.read_only).toBe(false);
+    expect(copy.source).toBe(source);
+    const original = await (
+      await page.request.get(`${baseURL}/files/${fileId}`, { headers: auth() })
+    ).json();
+    expect(original.read_only).toBe(true);
+    expect(await highlightCount(page)).toBe(1);
+    await page.request.delete(`${baseURL}/files/${copyId}`, { headers: auth() });
+  });
+
+  test("Duplicate copies a read-only file exactly, with my highlights", async ({ page }) => {
+    await page.request.put(`${baseURL}/files/${fileId}/read-only`, {
+      headers: auth(),
+      data: { read_only: true },
+    });
+    await openFile(page);
+    await select(page, "adjacency matrix");
+    await page.locator('.rsm-hl-row .rsm-hl-swatch[data-color="pink"]').click();
+    await expect.poll(() => highlightCount(page)).toBe(1);
+    const before = await fileIdsBefore(page);
+
+    await page.click(`${sidebar} .sb-item:has-text("file") button`);
+    await page.locator(".action-row").filter({ hasText: "Duplicate" }).click();
+    let copyId;
+    await expect
+      .poll(async () => {
+        copyId = [...(await fileIdsBefore(page))].find((id) => !before.has(id));
+        return copyId;
+      })
+      .toBeTruthy();
+
+    const copy = await (
+      await page.request.get(`${baseURL}/files/${copyId}`, { headers: auth() })
+    ).json();
+    expect(copy.read_only).toBe(true);
+    await page.goto(`/file/${copyId}`);
+    await page.waitForSelector(`${viewer} .manuscript p`);
+    await expect(mark(page, "adjacency matrix")).toHaveAttribute("data-color", "pink");
+    await page.request.delete(`${baseURL}/files/${copyId}`, { headers: auth() });
   });
 
   test("the home list marks a read-only file and its menu switches it", async ({ page }) => {

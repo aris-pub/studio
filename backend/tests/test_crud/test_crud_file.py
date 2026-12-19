@@ -68,7 +68,7 @@ async def test_duplicate_file(mock_extract_title, db_session, test_user):
     file = await create_file("content", owner_id=test_user.id, title="Original", db=db_session)
     duplicate = await duplicate_file(file.id, owner_id=test_user.id, db=db_session)
     assert duplicate.id != file.id
-    assert duplicate.title == "Original (copy)"
+    assert duplicate.title == "Original (Copy)"
     assert duplicate.owner_id == test_user.id
 
 

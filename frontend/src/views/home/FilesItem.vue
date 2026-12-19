@@ -22,6 +22,7 @@
   import ConfirmationModal from "@/components/ConfirmationModal.vue";
   import { IconPencilOff } from "@/components/base/iconRegistry.js";
   import { useReadOnlySwitch } from "@/composables/useReadOnlySwitch.js";
+  import { toast } from "@/utils/toast.js";
 
   const file = defineModel({ type: Object, required: true });
   const api = inject("api");
@@ -48,14 +49,13 @@
   const menuRef = useTemplateRef("menu-ref");
   const fileTitleRef = useTemplateRef("file-title-ref");
   const onRename = () => fileTitleRef.value?.startEditing();
-  const onDuplicate = () => {
-    const fileData = {
-      ...File.toJSON(file.value),
-      id: null,
-      owner_id: user.value.id,
-      title: file.value.title + " (Copy)",
-    };
-    fileStore.value.createFile(fileData);
+  const onDuplicate = async () => {
+    try {
+      await fileStore.value.duplicateFile(file.value);
+    } catch (error) {
+      console.error("Duplicate failed:", error);
+      toast.error("Couldn't duplicate the file. Please try again.");
+    }
   };
   const onDelete = () => {
     if (!file.value) return;
@@ -116,13 +116,7 @@
   const handleDeleteClose = () => (showDeleteModal.value = false);
 
   const isOwner = computed(() => File.isOwner(file.value, user.value));
-  const {
-    showConfirm: showEditableModal,
-    confirmMessage: editableMessage,
-    setReadOnly: onSetReadOnly,
-    confirm: handleEditableConfirm,
-    cancel: handleEditableCancel,
-  } = useReadOnlySwitch(file, api);
+  const { setReadOnly: onSetReadOnly } = useReadOnlySwitch(file, api, { fileStore, router });
 
   // Generate confirmation message with file name
   const deleteMessage = computed(() => {
@@ -245,18 +239,6 @@
       @confirm="handleDeleteConfirm"
       @cancel="handleDeleteClose"
       @close="handleDeleteClose"
-    />
-
-    <ConfirmationModal
-      :show="showEditableModal"
-      title="Make editable?"
-      :message="editableMessage"
-      confirm-text="Make editable"
-      cancel-text="Cancel"
-      variant="danger"
-      @confirm="handleEditableConfirm"
-      @cancel="handleEditableCancel"
-      @close="handleEditableCancel"
     />
   </div>
 </template>

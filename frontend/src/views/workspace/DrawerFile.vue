@@ -110,15 +110,10 @@
     if (isDuplicating.value || !file.value) return;
     isDuplicating.value = true;
     try {
-      const fileData = {
-        ...File.toJSON(file.value),
-        id: null,
-        owner_id: user.value.id,
-        title: (file.value.title || "Untitled") + " (Copy)",
-      };
-      await fileStore.value.createFile(fileData);
+      await fileStore.value.duplicateFile(file.value);
     } catch (error) {
       console.error("Duplicate failed:", error);
+      toast.error("Couldn't duplicate the file. Please try again.");
     } finally {
       isDuplicating.value = false;
     }
@@ -147,28 +142,21 @@
   }
 
   const isOwner = computed(() => File.isOwner(file.value, user.value));
-  const readOnlySwitch = useReadOnlySwitch(file, api);
-  const showEditableModal = readOnlySwitch.showConfirm;
-  const editableMessage = readOnlySwitch.confirmMessage;
+  const readOnlySwitch = useReadOnlySwitch(file, api, { fileStore, router });
 
-  // The box follows the file, so it goes back to checked when the owner cancels
-  // or the switch fails.
+  // The box follows the file, so it goes back to unchecked when the switch
+  // fails. A read-only file never goes back to editable, so the box can only be
+  // turned on.
+  const fileReadOnly = computed(() => !!file.value?.readOnly);
   const readOnlyBox = ref(!!file.value?.readOnly);
   watch(
     () => file.value?.readOnly,
     (value) => (readOnlyBox.value = !!value)
   );
   async function onReadOnlyBox(value) {
-    readOnlyBox.value = value;
-    await readOnlySwitch.setReadOnly(value);
-    readOnlyBox.value = !!file.value?.readOnly;
-  }
-  async function handleEditableConfirm() {
-    await readOnlySwitch.confirm();
-    readOnlyBox.value = !!file.value?.readOnly;
-  }
-  function handleEditableCancel() {
-    readOnlySwitch.cancel();
+    if (!value) return;
+    readOnlyBox.value = true;
+    await readOnlySwitch.setReadOnly(true);
     readOnlyBox.value = !!file.value?.readOnly;
   }
 </script>
@@ -217,6 +205,7 @@
           <Checkbox
             id="file-read-only"
             :model-value="readOnlyBox"
+            :disabled="fileReadOnly"
             @update:model-value="onReadOnlyBox"
           >
             Read-only
@@ -249,18 +238,6 @@
     @confirm="handleDeleteConfirm"
     @cancel="handleDeleteClose"
     @close="handleDeleteClose"
-  />
-
-  <ConfirmationModal
-    :show="showEditableModal"
-    title="Make editable?"
-    :message="editableMessage"
-    confirm-text="Make editable"
-    cancel-text="Cancel"
-    variant="danger"
-    @confirm="handleEditableConfirm"
-    @cancel="handleEditableCancel"
-    @close="handleEditableCancel"
   />
 </template>
 

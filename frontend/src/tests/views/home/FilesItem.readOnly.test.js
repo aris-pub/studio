@@ -3,7 +3,8 @@ import { mount, flushPromises } from "@vue/test-utils";
 import { ref, reactive } from "vue";
 import FilesItem from "@/views/home/FilesItem.vue";
 
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("vue-router", () => ({ useRouter: () => ({ push }) }));
 
 const FileMenuStub = {
   name: "FileMenu",
@@ -20,7 +21,12 @@ function mountItem(fileData, api) {
       provide: {
         api,
         user: ref({ id: 1 }),
-        fileStore: ref({ files: [file], createFile: vi.fn(), deleteFile: vi.fn() }),
+        fileStore: ref({
+          files: [file],
+          createFile: vi.fn(),
+          deleteFile: vi.fn(),
+          duplicateFile: vi.fn(async () => ({ id: 51 })),
+        }),
         xsMode: ref(false),
         mobileMode: ref(false),
         shouldShowColumn: vi.fn(() => true),
@@ -87,20 +93,19 @@ describe("FilesItem read-only", () => {
     expect(file.readOnly).toBe(true);
   });
 
-  it("asks with the count before making a file with highlights editable", async () => {
-    api.get.mockResolvedValue({ data: { count: 5 } });
+  // A read-only file never goes back to editable (std-vmhn).
+  it("makes an editable copy of a read-only file and opens it", async () => {
+    push.mockClear();
     const { wrapper, file } = mountItem({ ownerId: 1, readOnly: true }, api);
     wrapper.findComponent(FileMenuStub).vm.$emit("set-read-only", false);
     await flushPromises();
-    const modal = wrapper
-      .findAllComponents({ name: "ConfirmationModal" })
-      .find((m) => m.props("title") === "Make editable?");
-    expect(modal.props("show")).toBe(true);
-    expect(modal.props("message")).toContain("5 highlights");
+    expect(push).toHaveBeenCalledWith("/file/51");
     expect(api.put).not.toHaveBeenCalled();
-
-    modal.vm.$emit("confirm");
-    await flushPromises();
-    expect(file.readOnly).toBe(false);
+    expect(file.readOnly).toBe(true);
+    expect(
+      wrapper
+        .findAllComponents({ name: "ConfirmationModal" })
+        .some((m) => m.props("title") === "Make editable?")
+    ).toBe(false);
   });
 });

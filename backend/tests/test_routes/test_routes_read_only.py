@@ -2,7 +2,9 @@
 
 The owner of a file can switch it to read-only. Then no one can change its
 source, and readers can highlight the paper. Imported files start read-only.
-Switching back to editable deletes every highlight on the file, everyone's.
+A read-only file never goes back to editable. To edit it, a person makes an
+editable copy, which has no highlights. Duplicate copies a file exactly, with
+the duplicating person's own highlights.
 """
 
 import io
@@ -76,16 +78,13 @@ async def test_a_new_file_is_editable(client: AsyncClient, owner):
     assert resp.json()["read_only"] is False
 
 
-async def test_the_owner_turns_read_only_on_and_off(client: AsyncClient, owner):
+async def test_the_owner_turns_read_only_on(client: AsyncClient, owner):
     uid, h = owner
     fid = await _create_file(client, h, uid)
     resp = await _set_read_only(client, h, fid, True)
     assert resp.status_code == 200
     assert resp.json()["read_only"] is True
     assert (await client.get(f"/files/{fid}", headers=h)).json()["read_only"] is True
-    resp = await _set_read_only(client, h, fid, False)
-    assert resp.status_code == 200
-    assert (await client.get(f"/files/{fid}", headers=h)).json()["read_only"] is False
 
 
 @pytest.mark.parametrize("role", ["EDITOR", "COMMENTER"])
@@ -160,16 +159,6 @@ async def test_renaming_a_read_only_file_is_allowed(client: AsyncClient, owner):
     assert got["source"] == "original"
 
 
-async def test_saving_source_works_again_once_editable(client: AsyncClient, owner):
-    uid, h = owner
-    fid = await _create_file(client, h, uid, source="original")
-    await _set_read_only(client, h, fid, True)
-    await _set_read_only(client, h, fid, False)
-    resp = await client.put(f"/files/{fid}", headers=h, json={"title": "Test", "source": "changed"})
-    assert resp.status_code == 200
-    assert (await client.get(f"/files/{fid}", headers=h)).json()["source"] == "changed"
-
-
 async def test_the_collab_token_for_a_read_only_file_cannot_write(client: AsyncClient, owner):
     """The multi-player server drops writes from sockets whose role is not
     OWNER, EDITOR or backend, so a read-only file hands out COMMENTER tokens."""
@@ -197,35 +186,16 @@ async def test_the_collab_token_for_an_editable_file_keeps_the_role(client: Asyn
 
 
 # ---------------------------------------------------------------------------
-# Switching back to editable
+# A read-only file stays read-only
 
 
-async def test_the_highlight_count_counts_everyones(client: AsyncClient, owner, other):
-    uid, h = owner
-    oid, oh = other
-    fid = await _create_file(client, h, uid)
-    await _share(client, h, fid, oid, "COMMENTER")
-    await _set_read_only(client, h, fid, True)
-    assert (await _highlight(client, h, fid)).status_code == 201
-    assert (await _highlight(client, oh, fid)).status_code == 201
-    assert (await _highlight(client, oh, fid)).status_code == 201
-    resp = await client.get(f"/annotations/count?file_id={fid}", headers=h)
+async def _own_highlights(client: AsyncClient, headers: dict, file_id: int) -> list:
+    resp = await client.get(f"/annotations/?file_id={file_id}", headers=headers)
     assert resp.status_code == 200
-    assert resp.json() == {"count": 3}
+    return resp.json()
 
 
-async def test_only_the_owner_sees_the_highlight_count(client: AsyncClient, owner, other):
-    uid, h = owner
-    oid, oh = other
-    fid = await _create_file(client, h, uid)
-    await _share(client, h, fid, oid, "EDITOR")
-    resp = await client.get(f"/annotations/count?file_id={fid}", headers=oh)
-    assert resp.status_code == 403
-
-
-async def test_switching_to_editable_deletes_everyones_highlights(
-    client: AsyncClient, owner, other
-):
+async def test_a_read_only_file_cannot_be_made_editable(client: AsyncClient, owner, other):
     uid, h = owner
     oid, oh = other
     fid = await _create_file(client, h, uid)
@@ -233,23 +203,11 @@ async def test_switching_to_editable_deletes_everyones_highlights(
     await _set_read_only(client, h, fid, True)
     await _highlight(client, h, fid)
     await _highlight(client, oh, fid)
-    await _set_read_only(client, h, fid, False)
-    assert (await client.get(f"/annotations/count?file_id={fid}", headers=h)).json() == {"count": 0}
-    assert (await client.get(f"/annotations/?file_id={fid}", headers=h)).json() == []
-    assert (await client.get(f"/annotations/?file_id={fid}", headers=oh)).json() == []
-    await _set_read_only(client, h, fid, True)
-    assert (await client.get(f"/annotations/?file_id={fid}", headers=oh)).json() == []
-
-
-async def test_switching_to_editable_leaves_other_files_alone(client: AsyncClient, owner):
-    uid, h = owner
-    a = await _create_file(client, h, uid)
-    b = await _create_file(client, h, uid)
-    for fid in (a, b):
-        await _set_read_only(client, h, fid, True)
-        await _highlight(client, h, fid)
-    await _set_read_only(client, h, a, False)
-    assert (await client.get(f"/annotations/count?file_id={b}", headers=h)).json() == {"count": 1}
+    resp = await _set_read_only(client, h, fid, False)
+    assert resp.status_code == 409
+    assert (await client.get(f"/files/{fid}", headers=h)).json()["read_only"] is True
+    assert len(await _own_highlights(client, h, fid)) == 1
+    assert len(await _own_highlights(client, oh, fid)) == 1
 
 
 async def test_turning_read_only_on_again_keeps_highlights(client: AsyncClient, owner):
@@ -257,8 +215,15 @@ async def test_turning_read_only_on_again_keeps_highlights(client: AsyncClient, 
     fid = await _create_file(client, h, uid)
     await _set_read_only(client, h, fid, True)
     await _highlight(client, h, fid)
-    await _set_read_only(client, h, fid, True)
-    assert (await client.get(f"/annotations/count?file_id={fid}", headers=h)).json() == {"count": 1}
+    assert (await _set_read_only(client, h, fid, True)).status_code == 200
+    assert len(await _own_highlights(client, h, fid)) == 1
+
+
+async def test_the_highlight_count_is_gone(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    resp = await client.get(f"/annotations/count?file_id={fid}", headers=h)
+    assert resp.status_code in (404, 405, 422)
 
 
 # ---------------------------------------------------------------------------
@@ -276,18 +241,50 @@ async def test_an_imported_file_starts_read_only(authenticated_client: AsyncClie
     assert (await authenticated_client.get(f"/files/{fid}")).json()["read_only"] is True
 
 
-async def test_a_duplicate_of_a_read_only_file_is_editable_without_highlights(
-    client: AsyncClient, owner
+async def test_a_duplicate_of_a_read_only_file_stays_read_only_with_my_highlights(
+    client: AsyncClient, owner, other
 ):
+    uid, h = owner
+    oid, oh = other
+    fid = await _create_file(client, h, uid, source="original")
+    await _share(client, h, fid, oid, "COMMENTER")
+    await _set_read_only(client, h, fid, True)
+    await _highlight(client, h, fid)
+    await _highlight(client, oh, fid)
+    resp = await client.post(f"/files/{fid}/duplicate", headers=oh)
+    assert resp.status_code == 200
+    copy = resp.json()["id"]
+    got = (await client.get(f"/files/{copy}", headers=oh)).json()
+    assert got["read_only"] is True
+    assert got["source"] == "original"
+    mine = await _own_highlights(client, oh, copy)
+    assert [(r["color"], r["anchor_data"], r["selected_text"]) for r in mine] == [
+        ("yellow", ANCHOR, "hello")
+    ]
+    assert len(await _own_highlights(client, oh, fid)) == 1
+    assert len(await _own_highlights(client, h, fid)) == 1
+
+
+async def test_a_duplicate_of_an_editable_file_is_editable(client: AsyncClient, owner):
+    uid, h = owner
+    fid = await _create_file(client, h, uid)
+    copy = (await client.post(f"/files/{fid}/duplicate", headers=h)).json()["id"]
+    assert (await client.get(f"/files/{copy}", headers=h)).json()["read_only"] is False
+
+
+async def test_an_editable_copy_of_a_read_only_file_has_no_highlights(client: AsyncClient, owner):
     uid, h = owner
     fid = await _create_file(client, h, uid, source="original")
     await _set_read_only(client, h, fid, True)
     await _highlight(client, h, fid)
-    resp = await client.post(f"/files/{fid}/duplicate", headers=h)
+    resp = await client.post(f"/files/{fid}/duplicate?editable=true", headers=h)
     assert resp.status_code == 200
     copy = resp.json()["id"]
     got = (await client.get(f"/files/{copy}", headers=h)).json()
     assert got["read_only"] is False
     assert got["source"] == "original"
-    assert (await client.get(f"/annotations/count?file_id={copy}", headers=h)).json() == {"count": 0}
-    assert (await client.get(f"/annotations/count?file_id={fid}", headers=h)).json() == {"count": 1}
+    assert await _own_highlights(client, h, copy) == []
+    assert (await client.get(f"/files/{fid}", headers=h)).json()["read_only"] is True
+    assert len(await _own_highlights(client, h, fid)) == 1
+    resp = await client.put(f"/files/{copy}", headers=h, json={"title": "T", "source": "changed"})
+    assert resp.status_code == 200

@@ -54,6 +54,7 @@ describe("FilesItem.vue - Enhanced Functionality", () => {
     mockFileStore = ref({
       selectFile: vi.fn(),
       createFile: vi.fn(),
+      duplicateFile: vi.fn(async () => ({ id: 2 })),
       deleteFile: vi.fn().mockResolvedValue(true),
     });
 
@@ -327,12 +328,8 @@ describe("FilesItem.vue - Enhanced Functionality", () => {
       const duplicateItem = wrapper.find('[data-testid="menu-duplicate"]');
       await duplicateItem.trigger("click");
 
-      expect(mockFileStore.value.createFile).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: "Test Research Paper (Copy)",
-          owner_id: "user-1",
-          id: null,
-        })
+      expect(mockFileStore.value.duplicateFile).toHaveBeenCalledWith(
+        expect.objectContaining({ id: mockFile.value.id })
       );
     });
 

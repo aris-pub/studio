@@ -10,7 +10,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import current_user, get_db
@@ -126,27 +126,6 @@ async def list_highlights(
         .order_by(Annotation.id)
     )
     return rows.scalars().all()
-
-
-@router.get("/count")
-async def count_highlights(
-    file_id: int,
-    user: User = Depends(current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """How many highlights a file has, everyone's (Owner only).
-
-    The owner sees this number before switching the file back to editable,
-    which deletes them all.
-    """
-    if not await has_permission(file_id, user.id, PermissionLevel.MANAGE, db):
-        raise HTTPException(status_code=403, detail="Owner permission required")
-    count = await db.scalar(
-        select(func.count())
-        .select_from(Annotation)
-        .where(Annotation.file_id == file_id, Annotation.deleted_at.is_(None))
-    )
-    return {"count": count}
 
 
 @router.put("/{annotation_id}", response_model=HighlightResponse)

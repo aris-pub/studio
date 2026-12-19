@@ -74,7 +74,7 @@ Replaces the entire document with the contents of the file. Uses minimal Y.js di
 
 ### Read-only files
 
-The owner of a file can make it read-only. No one can change the source of a read-only file, so `edit` stops with an error and changes nothing. Only the owner can make the file editable again, in Studio.
+The owner of a file can make it read-only. No one can change the source of a read-only file, so `edit` stops with an error and changes nothing. A read-only file never becomes editable again. To change the source, make an editable copy in Studio (Make editable in the home list menu).
 
 ### Manage file assets
 

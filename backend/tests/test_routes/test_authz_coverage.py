@@ -102,7 +102,6 @@ CROSS_USER_TESTED: dict[tuple[str, str], str] = {
     ("PUT", "/files/{file_id}/permissions/{permission_id}"): "test_routes_permissions.py::test_update_collaborator_role_as_editor_forbidden",
     ("POST", "/render/private"): "test_render_private.py::test_render_private_forbidden_without_access",
     ("GET", "/annotations/"): "test_routes_file_annotations.py::test_a_stranger_cannot_list",
-    ("GET", "/annotations/count"): "test_routes_read_only.py::test_only_the_owner_sees_the_highlight_count",
     ("PUT", "/annotations/{annotation_id}"): "test_routes_file_annotations.py::test_no_one_recolors_someone_elses_highlight",
     ("PUT", "/files/{file_id}/read-only"): "test_routes_read_only.py::test_only_the_owner_can_switch",
     ("GET", "/users/{user_id}"): "test_routes_user.py::test_get_user_cross_user_forbidden",

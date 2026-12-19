@@ -312,7 +312,7 @@ def edit(ctx: click.Context, source: str | None, patch: str | None, from_stdin: 
 
     try:
         if api.get_file(file_id).get("read_only"):
-            msg = f"File {file_id} is read-only. Its owner can make it editable in Studio."
+            msg = f"File {file_id} is read-only. Make an editable copy of it in Studio to change the source."
             if as_json:
                 click.echo(json.dumps({"status": "error", "error": msg}))
             else:

@@ -7,76 +7,58 @@ vi.mock("@/utils/toast.js", () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 
-function setup({ readOnly = false, count = 0 } = {}) {
+function setup({ readOnly = false } = {}) {
   const file = ref({ id: 9, readOnly });
   const api = {
     put: vi.fn(async (_url, body) => ({ data: { id: 9, read_only: body.read_only } })),
-    get: vi.fn(async () => ({ data: { count } })),
   };
-  return { file, api, ...useReadOnlySwitch(file, api) };
+  const fileStore = ref({ duplicateFile: vi.fn(async () => ({ id: 40 })) });
+  const router = { push: vi.fn() };
+  return { file, api, fileStore, router, ...useReadOnlySwitch(file, api, { fileStore, router }) };
 }
 
+// A read-only file never goes back to editable, so that no one loses their
+// highlights. "Make editable" makes an editable copy without highlights and
+// opens it (std-vmhn).
 describe("useReadOnlySwitch", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("makes a file read-only without asking", async () => {
+  it("makes a file read-only", async () => {
     const s = setup();
     await s.setReadOnly(true);
     expect(s.api.put).toHaveBeenCalledWith("/files/9/read-only", { read_only: true });
     expect(s.file.value.readOnly).toBe(true);
-    expect(s.showConfirm.value).toBe(false);
   });
 
-  it("makes a file with no highlights editable without asking", async () => {
-    const s = setup({ readOnly: true, count: 0 });
+  it("makes an editable copy of a read-only file and opens it", async () => {
+    const s = setup({ readOnly: true });
     await s.setReadOnly(false);
-    expect(s.api.get).toHaveBeenCalledWith("/annotations/count", { params: { file_id: 9 } });
-    expect(s.api.put).toHaveBeenCalledWith("/files/9/read-only", { read_only: false });
-    expect(s.file.value.readOnly).toBe(false);
-    expect(s.showConfirm.value).toBe(false);
-  });
-
-  it("asks first, with the count, when the file has highlights", async () => {
-    const s = setup({ readOnly: true, count: 3 });
-    await s.setReadOnly(false);
-    expect(s.api.put).not.toHaveBeenCalled();
-    expect(s.showConfirm.value).toBe(true);
-    expect(s.confirmMessage.value).toBe(
-      "This file has 3 highlights. Making it editable deletes all of them, including other people's."
-    );
-  });
-
-  it("says highlight, not highlights, for one", async () => {
-    const s = setup({ readOnly: true, count: 1 });
-    await s.setReadOnly(false);
-    expect(s.confirmMessage.value).toBe(
-      "This file has 1 highlight. Making it editable deletes it."
-    );
-  });
-
-  it("switches after the owner confirms", async () => {
-    const s = setup({ readOnly: true, count: 3 });
-    await s.setReadOnly(false);
-    await s.confirm();
-    expect(s.api.put).toHaveBeenCalledWith("/files/9/read-only", { read_only: false });
-    expect(s.file.value.readOnly).toBe(false);
-    expect(s.showConfirm.value).toBe(false);
-  });
-
-  it("changes nothing when the owner cancels", async () => {
-    const s = setup({ readOnly: true, count: 3 });
-    await s.setReadOnly(false);
-    s.cancel();
+    expect(s.fileStore.value.duplicateFile).toHaveBeenCalledWith(s.file.value, { editable: true });
+    expect(s.router.push).toHaveBeenCalledWith("/file/40");
     expect(s.api.put).not.toHaveBeenCalled();
     expect(s.file.value.readOnly).toBe(true);
-    expect(s.showConfirm.value).toBe(false);
   });
 
-  it("tells the owner when the switch fails", async () => {
+  it("does nothing when the file is already in that state", async () => {
+    const s = setup();
+    await s.setReadOnly(false);
+    expect(s.fileStore.value.duplicateFile).not.toHaveBeenCalled();
+    expect(s.api.put).not.toHaveBeenCalled();
+  });
+
+  it("tells the owner when making a file read-only fails", async () => {
     const s = setup();
     s.api.put.mockRejectedValueOnce(new Error("down"));
     await s.setReadOnly(true);
     expect(s.file.value.readOnly).toBe(false);
-    expect(toast.error).toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Couldn't make the file read-only. Please try again.");
+  });
+
+  it("tells the person when the editable copy fails", async () => {
+    const s = setup({ readOnly: true });
+    s.fileStore.value.duplicateFile.mockRejectedValueOnce(new Error("down"));
+    await s.setReadOnly(false);
+    expect(s.router.push).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Couldn't make an editable copy. Please try again.");
   });
 });

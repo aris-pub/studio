@@ -39,6 +39,7 @@ const mockUser = {
 
 const mockFileStoreMethods = {
   createFile: vi.fn(),
+  duplicateFile: vi.fn(),
   deleteFile: vi.fn(),
 };
 
@@ -347,41 +348,22 @@ describe("DrawerFile", () => {
   });
 
   describe("duplicate", () => {
-    it("creates a copy with (Copy) suffix", async () => {
-      mockFileStoreMethods.createFile.mockResolvedValue({});
+    it("asks the store for an exact copy", async () => {
+      mockFileStoreMethods.duplicateFile.mockResolvedValue({ id: 8 });
 
       wrapper = createWrapper();
       const rows = wrapper.findAll(".action-row");
       await rows[2].trigger("click");
       await flushPromises();
 
-      expect(mockFileStoreMethods.createFile).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: null,
-          owner_id: 1,
-          title: "Test Manuscript (Copy)",
-        })
-      );
-    });
-
-    it("handles Untitled files", async () => {
-      mockFileStoreMethods.createFile.mockResolvedValue({});
-
-      wrapper = createWrapper({ file: { ...mockFile, title: "" } });
-      const rows = wrapper.findAll(".action-row");
-      await rows[2].trigger("click");
-      await flushPromises();
-
-      expect(mockFileStoreMethods.createFile).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: "Untitled (Copy)",
-        })
+      expect(mockFileStoreMethods.duplicateFile).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 123 })
       );
     });
 
     it("disables button during duplication", async () => {
       let resolveDuplicate;
-      mockFileStoreMethods.createFile.mockImplementation(
+      mockFileStoreMethods.duplicateFile.mockImplementation(
         () =>
           new Promise((resolve) => {
             resolveDuplicate = resolve;
@@ -469,10 +451,6 @@ describe("DrawerFile", () => {
   describe("read-only switch", () => {
     const ownFile = () => ({ ...mockFile, ownerId: 1, readOnly: false });
     const switchRow = (w) => w.find('[data-testid="read-only-switch"]');
-    const editableModal = (w) =>
-      w
-        .findAllComponents({ name: "ConfirmationModal" })
-        .find((m) => m.props("title") === "Make editable?");
 
     beforeEach(() => {
       mockApi.put.mockImplementation(async (_url, body) => ({
@@ -518,32 +496,26 @@ describe("DrawerFile", () => {
       expect(file.readOnly).toBe(true);
     });
 
-    it("asks with the highlight count before making the file editable", async () => {
-      mockApi.get.mockResolvedValue({ data: { count: 2 } });
-      const file = { ...ownFile(), readOnly: true };
-      wrapper = createWrapper({ file });
-      await switchRow(wrapper).find("input[type=checkbox]").setValue(false);
-      await flushPromises();
-      expect(mockApi.put).not.toHaveBeenCalled();
-      const modal = editableModal(wrapper);
-      expect(modal.props("show")).toBe(true);
-      expect(modal.props("message")).toContain("2 highlights");
-
-      await modal.vm.$emit("confirm");
-      await flushPromises();
-      expect(mockApi.put).toHaveBeenCalledWith("/files/123/read-only", { read_only: false });
-      expect(file.readOnly).toBe(false);
-    });
-
-    it("keeps the checkbox checked when the owner cancels", async () => {
-      mockApi.get.mockResolvedValue({ data: { count: 2 } });
+    // A read-only file never goes back to editable (std-vmhn).
+    it("cannot be unchecked once the file is read-only", () => {
       wrapper = createWrapper({ file: { ...ownFile(), readOnly: true } });
       const box = switchRow(wrapper).find("input[type=checkbox]");
-      await box.setValue(false);
-      await flushPromises();
-      await editableModal(wrapper).vm.$emit("cancel");
-      await flushPromises();
       expect(box.element.checked).toBe(true);
+      expect(box.element.disabled).toBe(true);
+    });
+
+    it("can be checked while the file is editable", () => {
+      wrapper = createWrapper({ file: ownFile() });
+      expect(switchRow(wrapper).find("input[type=checkbox]").element.disabled).toBe(false);
+    });
+
+    it("has no Make editable dialog", () => {
+      wrapper = createWrapper({ file: { ...ownFile(), readOnly: true } });
+      expect(
+        wrapper
+          .findAllComponents({ name: "ConfirmationModal" })
+          .some((m) => m.props("title") === "Make editable?")
+      ).toBe(false);
     });
   });
 });

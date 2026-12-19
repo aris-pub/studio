@@ -337,6 +337,7 @@ class TestEditCommand:
             result = runner.invoke(cli, ["file", "-f", "200", "edit", "--stdin"], input="hello")
             assert result.exit_code != 0
             assert "read-only" in result.output
+            assert "editable copy" in result.output
             run_edit.assert_not_called()
             run_patch.assert_not_called()
 

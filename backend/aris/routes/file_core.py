@@ -333,12 +333,21 @@ async def set_read_only(
     user_role: FileRole = Depends(require_manage),
     db: AsyncSession = Depends(get_db),
 ):
-    """Switch a file to read-only or back to editable (Owner only).
+    """Switch a file to read-only (Owner only).
 
     No one can change the source of a read-only file, and readers can
-    highlight it. Highlights exist only in read-only files, so switching back
-    to editable deletes every highlight on the file, everyone's.
+    highlight it. A read-only file never goes back to editable, so that no
+    one's highlights are lost. To edit it, a person makes an editable copy
+    with POST /files/{file_id}/duplicate?editable=true.
     """
+    current = await crud.get_file(file_id, db)
+    if not current:
+        raise HTTPException(status_code=404, detail="File not found")
+    if current.read_only and not data.read_only:
+        raise HTTPException(
+            status_code=409,
+            detail="A read-only file can't be made editable. Make an editable copy instead.",
+        )
     doc = await crud.set_read_only(file_id, data.read_only, db)
     if not doc:
         raise HTTPException(status_code=404, detail="File not found")
@@ -390,6 +399,7 @@ async def soft_delete_file(
 @router.post("/{file_id}/duplicate")
 async def duplicate_file(
     file_id: int,
+    editable: bool = False,
     user_role: FileRole = Depends(require_view),
     user: UserRead = Depends(current_user),
     db: AsyncSession = Depends(get_db)
@@ -400,6 +410,10 @@ async def duplicate_file(
     ----------
     file_id : int
         The unique identifier of the file to duplicate.
+    editable : bool
+        False for an exact copy: read-only stays read-only, and the duplicating
+        user's own highlights are copied. True for an editable copy with no
+        highlights, which is how a read-only file gets edited.
     user_role : FileRole
         User's role for permission checking (injected by require_view).
     user : UserRead
@@ -425,7 +439,7 @@ async def duplicate_file(
     here. User becomes OWNER of the duplicated file.
     """
     try:
-        new_doc = await crud.duplicate_file(file_id, user.id, db)
+        new_doc = await crud.duplicate_file(file_id, user.id, db, editable=editable)
     except ValueError:
         raise HTTPException(status_code=404, detail="File not found")
 
