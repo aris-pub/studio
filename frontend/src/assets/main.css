@@ -50,47 +50,62 @@ mark[data-annotation-id].active {
   border: 0;
 }
 
-/* Dots on RSM's minimap. Studio gives search matches, annotations and
-   reactions data-minimap-mark, and RSM draws a dot for each. */
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="search"]::after {
+/* Dots on RSM's minimap and in the Map view of its Contents. Studio gives
+   search matches, annotations and reactions data-minimap-mark, and RSM draws
+   a dot for each. */
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="search"]::after,
+.rsm-map-dot[data-mark="search"] {
   background: var(--yellow-400);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="annotation-purple"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="annotation-purple"]::after,
+.rsm-map-dot[data-mark="annotation-purple"] {
   background: var(--purple-600);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="annotation-orange"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="annotation-orange"]::after,
+.rsm-map-dot[data-mark="annotation-orange"] {
   background: var(--orange-600);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="annotation-green"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="annotation-green"]::after,
+.rsm-map-dot[data-mark="annotation-green"] {
   background: var(--green-600);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="annotation-red"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="annotation-red"]::after,
+.rsm-map-dot[data-mark="annotation-red"] {
   background: var(--red-600);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="annotation-pink"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="annotation-pink"]::after,
+.rsm-map-dot[data-mark="annotation-pink"] {
   background: var(--pink-600);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="annotation-yellow"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="annotation-yellow"]::after,
+.rsm-map-dot[data-mark="annotation-yellow"] {
   background: var(--yellow-600);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-bookmark"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-bookmark"]::after,
+.rsm-map-dot[data-mark="reaction-bookmark"] {
   background: var(--blue-500);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-star"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-star"]::after,
+.rsm-map-dot[data-mark="reaction-star"] {
   background: var(--yellow-500);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-heart"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-heart"]::after,
+.rsm-map-dot[data-mark="reaction-heart"] {
   background: var(--red-400);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-check"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-check"]::after,
+.rsm-map-dot[data-mark="reaction-check"] {
   background: var(--green-500);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-exclamation"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-exclamation"]::after,
+.rsm-map-dot[data-mark="reaction-exclamation"] {
   background: var(--orange-500);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-question"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-question"]::after,
+.rsm-map-dot[data-mark="reaction-question"] {
   background: var(--pink-500);
 }
-.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-quote"]::after {
+.rsm-minimap .rsm-minimap-mark.mm-dot[data-mark="reaction-quote"]::after,
+.rsm-map-dot[data-mark="reaction-quote"] {
   background: var(--purple-500);
 }
