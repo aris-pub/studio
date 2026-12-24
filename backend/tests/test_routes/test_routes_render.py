@@ -32,8 +32,8 @@ def _drop_div(html: str, opening: str) -> str:
 
 
 OUTPUT = """
-<body data-lang="en" data-typography="sans-serif">
-<main class="manuscriptwrapper">
+<body>
+<main class="manuscriptwrapper" lang="en" data-typography="sans-serif">
 <div class="manuscript" data-nodeid="0">
 <section class="level-1">
 <div id="n1" class="paragraph hr hr-hidden" data-hash="0beec7b5" tabindex=0 data-nodeid="1">
